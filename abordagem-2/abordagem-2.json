@@ -1,0 +1,38 @@
+{
+  "saida": "output/blobs.mp4",
+
+  "fundo": null,
+  "fundo_saida": "background.png",
+  "fundo_inicio": 0.0,
+  "fundo_segundos": 0.5,
+  "fundo_passo": 1,
+  "blur": 5,
+
+  "scale": 0.5,
+  "limiar_y": 25,
+  "limiar_cbcr": 30,
+  "mascara": false,
+
+  "area_min": 400,
+  "kernel": 5,
+  "join_distance": 20.0,
+  "blob_padding": 0.1,
+  "iou_threshold": 0.30,
+  "missing_grace": 2.0,
+
+  "model": "yolo26n_openvino_model/",
+  "conf": 0.10,
+  "imgsz": 192,
+  "unid_stride": 5,
+  "id_stride": 10,
+  "min_votes": 0.3,
+  "vote_window": 10,
+
+  "time_to_abandon": 10.0,
+  "abandon_distance": 50.0,
+  "abandon_grace": 1.0,
+  "stationary_time": 2.0,
+  "stationary_tolerance": 15.0,
+
+  "debug": false
+}

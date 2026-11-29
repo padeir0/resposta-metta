@@ -1,0 +1,4 @@
+yolo26n_openvino_model, imgsz = 640
+	3021 frames em 449.7 s
+	FPS médio: 6.7 (o vídeo tem 30.0 fps: 0.22x o tempo real)
+	Alertas de bagagem abandonada: 0
