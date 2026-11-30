@@ -43,3 +43,25 @@ tamanho minimo das blobs, regra de agrupamento, blur, scale, etc).
 Pode-se explorar uma idéia de "áreas de desinteresse", rotulada ou manualmente
 ou por meio do YOLO, quando ele passa muito tempo sem identificar alguma coisa
 naquela região.
+
+## Desenvolvimento do projeto
+
+Contexto: Eu não tinha experiência com o uso de YOLO ou processamento
+de vídeos previamente, apenas com processamento de imagens estáticas,
+mas muito pouco.
+
+Dividi o tempo hábil que tinha em 3 etapas: 
+ - Visão geral (1° dia): Procurei artigos pra ver se alguém já tinha resolvido
+ algum problema parecido (e achei alguns). Explorei como usar o YOLO e
+ o que ele conseguiria reconhecer, explorei questões de performance
+ e modelos alguns modelos refinados, disponibilizados por artigos.
+ A idéia de usar background subtraction pra selecionar áreas de interesse
+ surgiu aqui, enquanto lia um artigo e via meu Celeron torrar com o YOLO.
+ - Prototipagem (2° dia): Desenvolvi o programa passo a passo com o uso
+ do Claude Sonnet 5.5 (free). Primeiro o programa pra gerar o background,
+ depois o algoritmo de background subtraction, tracking e rotulação. No total
+ foram 12 programas até chegar no protótipo final que conseguia reconhecer
+ com sucesso a bagagem abandonada.
+ - Refatoração e documentação (2° e 3° dia): Descrevi (estou descrevendo)
+ o processo de desenvolvimento, a arquitetura da solução final, as considerações,
+ etc.
