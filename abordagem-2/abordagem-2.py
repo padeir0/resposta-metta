@@ -1,8 +1,27 @@
 #!/usr/bin/env python3
-"""Programa 14: abordagem B, subtração de fundo + YOLO só dentro das blobs.
+"""Abordagem B, subtração de fundo + YOLO só dentro das blobs.
 
-Primeiro o programa obtém o fundo, que é a mediana de um trecho do vídeo sem ninguém (gerada a partir do próprio vídeo e salva em PNG) ou um PNG pronto indicado em `fundo` no JSON; depois compara cada quadro com ele em YCrCb para achar as blobs (regiões que mudaram), liga cada blob entre frames por IoU e, de tempos em tempos, roda o YOLO no recorte dela para votar "pessoa", "grupo" e/ou "bagagem", valendo o rótulo que aparece em pelo menos `min_votes` das últimas `vote_window` execuções. Uma blob só de bagagem está sozinha quando nenhum indivíduo ou grupo está a no máximo `abandon_distance` pixels dela (menor distância entre as caixas) e estacionária quando o centro da caixa ficou a no máximo `stationary_tolerance` pixels do ponto onde parou por `stationary_time` segundos; o cronômetro começa quando as duas condições valem juntas, só zera depois de `abandon_grace` segundos seguidos sem cumpri-las e, ao chegar em `time_to_abandon` segundos, a blob vira abandonada, estado final que fica desenhado até o fim do vídeo (o tempo é o do vídeo, frame / fps). O único argumento obrigatório é o vídeo e todo o resto vem de 14-blobs.json, ao lado do script; com `--background` o programa só gera o PNG do fundo e termina. Uso: python 14-blobs.py video.mp4 [--background]. Detalhes e dependências em 14-blobs.md.
+Primeiro o programa obtém o fundo, que é a mediana de um trecho do vídeo
+sem ninguém (gerada a partir do próprio vídeo e salva em PNG) ou um PNG
+pronto indicado em `fundo` no JSON; depois compara cada quadro com ele em
+YCrCb para achar as blobs (regiões que mudaram), liga cada blob entre
+frames por IoU e, de tempos em tempos, roda o YOLO no recorte dela para
+votar "pessoa", "grupo" e/ou "bagagem", valendo o rótulo que aparece em
+pelo menos `min_votes` das últimas `vote_window` execuções.
+Uma blob só de bagagem está sozinha quando nenhum indivíduo ou grupo
+está a no máximo `abandon_distance` pixels dela (menor distância entre
+as caixas) e estacionária quando o centro da caixa ficou a no máximo
+`stationary_tolerance` pixels do ponto onde parou por `stationary_time`
+segundos; o cronômetro começa quando as duas condições valem juntas, só
+zera depois de `abandon_grace` segundos seguidos sem cumpri-las e, ao
+chegar em `time_to_abandon` segundos, a blob vira abandonada, estado
+final que fica desenhado até o fim do vídeo (o tempo é o do vídeo,
+frame / fps). O único argumento obrigatório é o vídeo e todo o resto
+vem de abordagem-2.json, ao lado do script; com `--background` o
+programa só gera o PNG do fundo e termina. Uso: python abordagem-2.py
+video.mp4 [--background]. Detalhes e dependências em abordagem-2.md.
 """
+
 import argparse
 import json
 import math

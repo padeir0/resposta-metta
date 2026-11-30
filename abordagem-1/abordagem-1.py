@@ -1,7 +1,23 @@
 #!/usr/bin/env python3
-"""Programa 13: abordagem A, só YOLO com tracking no quadro inteiro.
+"""Abordagem A, só YOLO com tracking no quadro inteiro.
 
-O YOLO roda no quadro inteiro a cada `stride` frames, com o tracker embutido (ByteTrack), e o ID que ele dá a cada bagagem é a identidade dela entre os frames. Uma bagagem está sozinha quando nenhuma pessoa está a no máximo `abandon_distance` pixels dela (menor distância entre as caixas) e estacionária quando o centro da caixa ficou a no máximo `stationary_tolerance` pixels do ponto onde parou por `stationary_time` segundos; o cronômetro começa quando as duas condições valem juntas, só zera depois de `abandon_grace` segundos seguidos sem cumpri-las e, ao chegar em `time_to_abandon` segundos, a bagagem vira abandonada, estado final que fica desenhado até o fim do vídeo. O tempo é sempre o do vídeo (frame / fps), e uma bagagem não vista por mais de `missing_grace` segundos é esquecida. O único parâmetro do programa é o vídeo; todo o resto vem do arquivo 13-yolo.json, ao lado do script (campos da classe Config, todos opcionais): python 13-yolo.py video.mp4. Dependências: ultralytics, opencv-python.
+O YOLO roda no quadro inteiro a cada `stride` frames, com o tracker
+embutido (ByteTrack), e o ID que ele dá a cada bagagem é a identidade
+dela entre os frames. Uma bagagem está sozinha quando nenhuma pessoa
+está a no máximo `abandon_distance` pixels dela (menor distância entre
+as caixas) e estacionária quando o centro da caixa ficou a no
+máximo `stationary_tolerance` pixels do ponto onde parou
+por `stationary_time` segundos; o cronômetro começa quando as
+duas condições valem juntas, só zera depois de `abandon_grace` segundos
+seguidos sem cumpri-las e, ao chegar em `time_to_abandon` segundos, a
+bagagem vira abandonada, estado final que fica desenhado até o fim do
+vídeo. O tempo é sempre o do vídeo (frame / fps), e uma bagagem não vista
+por mais de `missing_grace` segundos é esquecida.
+
+O único parâmetro do programa é o vídeo; todo o resto vem do arquivo
+abordagem-1.json, ao lado do script (campos da classe Config, todos
+opcionais): python 13-yolo.py video.mp4. Dependências: ultralytics,
+opencv-python.
 """
 import json
 import math
