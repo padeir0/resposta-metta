@@ -1,16 +1,20 @@
 {
   "saida": "output/yolo.mp4",
-  "model": "yolo26s_openvino_model/",
+  "model": "yolo26s",
   "tracker": "bytetrack.yaml",
   "imgsz": 1024,
   "stride": 3,
   "conf": 0.10,
+  "conf_nova_bagagem": 0.25,
   "conf_pessoa": 0.25,
+  "iou_bagagem": 0.30,
   "missing_grace": 5.0,
   "time_to_abandon": 10.0,
   "abandon_distance": 50.0,
   "abandon_grace": 1.0,
   "stationary_time": 2.0,
   "stationary_tolerance": 15.0,
+  "mostrar_id": true,
+  "trilha_segundos": 3.0,
   "debug": false
 }

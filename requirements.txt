@@ -1,0 +1,6 @@
+# Testado com Python 3.13 e ultralytics 8.4.222. O YOLO26 exige ultralytics >= 8.4.0.
+ultralytics>=8.4.0   # traz o torch
+opencv-python
+numpy
+openvino             # só para os modelos exportados por setup-openvino.py
+lapx                 # usado pelo ByteTrack do ultralytics (pacote `lap`)

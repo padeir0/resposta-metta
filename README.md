@@ -2,6 +2,60 @@
 
 [Link do desafio](https://github.com/Metta-Innovations/processo-seletivo-2026/)
 
+> **Nota de revisão.** O texto a partir de "Contexto importante" é o relato original do trabalho e
+> descreve o estado anterior. Desde então a abordagem 1 foi corrigida (a identidade da bagagem passou a
+> ser a posição dela, e não o ID do ByteTrack: ver [abordagem-1/readme.md](abordagem-1/readme.md)), então
+> a frase "não consegue resolver o desafio" vale só para a versão anterior. O código que as duas
+> abordagens compartilham foi movido para [common.py](common.py).
+
+## Estrutura
+
+```
+common.py              código compartilhado: configuração, IoU, cronômetro de abandono, trilhas, vídeo, relatório
+requirements.txt       dependências
+input/                 vídeos de entrada
+abordagem-1/           YOLO no quadro inteiro + ByteTrack nas pessoas (abordagem-1.py, .json, readme.md)
+abordagem-2/           subtração de fundo + YOLO nas blobs (abordagem-2.py, .json, readme.md)
+```
+
+## Instalação
+
+Python 3.8 ou mais novo. A partir da raiz do repositório:
+
+```
+pip install -r requirements.txt
+```
+
+Os JSONs usam modelos exportados para OpenVINO, que não ficam no repositório (`.gitignore`). Gere-os uma vez:
+
+```
+cd abordagem-1 && python setup-openvino.py && cd ..   # yolo26s_openvino_model/ (imgsz 1024)
+cd abordagem-2 && python setup-openvino.py && cd ..   # yolo26n_openvino_model/ (imgsz 192)
+```
+
+Sem OpenVINO, use os pesos `.pt` (baixados pelo `ultralytics` na primeira execução), por exemplo
+`--set model=yolo26s.pt`; o `imgsz` é o do JSON.
+
+## Como executar
+
+Execute de dentro da pasta de cada abordagem (os caminhos do JSON são relativos a ela). O único argumento
+obrigatório é o vídeo; o resto está no JSON ao lado do script e pode ser sobrescrito com
+`--set chave=valor`. A pasta de saída (`output/`) é criada se não existir.
+
+```
+cd abordagem-1 && python abordagem-1.py ../input/sample.mp4     # vídeo em abordagem-1/output/yolo.mp4
+cd abordagem-2 && python abordagem-2.py ../input/sample.mp4     # vídeo em abordagem-2/output/blobs.mp4
+```
+
+O vídeo do desafio é o `sample.mp4` completo (100,7 s; está no repositório do desafio). O
+`input/sample-cutted.mp4` é só o trecho de 42,9 s a 72,7 s: o dono da mochila se afasta por volta de 69 s
+e o vídeo acaba 3,7 s depois, menos que os 10 s de `time_to_abandon`, então nenhuma das duas abordagens
+consegue emitir alerta nele.
+
+O vídeo de saída mostra, para cada pessoa ou blob, a caixa, o ID (`#12`) e a trajetória dos últimos 3 s
+(`mostrar_id`, `trilha_segundos`); na bagagem, o estado (`acompanhada`, `sozinha`, `estacionaria`
+com o cronômetro `sozinha X/10 s`, e `abandonada` em vermelho).
+
 Contexto importante: a única maquina de desenvolvimento que tenho é um
 Celeron N4020 e o OpenVINO não consegue compilar o modelo pra
 placa integrada por causa de um bug em aberto, tive que rodar tudo na CPU,

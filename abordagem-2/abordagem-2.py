@@ -17,20 +17,22 @@ zera depois de `abandon_grace` segundos seguidos sem cumpri-las e, ao
 chegar em `time_to_abandon` segundos, a blob vira abandonada, estado
 final que fica desenhado até o fim do vídeo (o tempo é o do vídeo,
 frame / fps). O único argumento obrigatório é o vídeo e todo o resto
-vem de abordagem-2.json, ao lado do script; com `--background` o
-programa só gera o PNG do fundo e termina. Uso: python abordagem-2.py
-video.mp4 [--background]. Detalhes e dependências em abordagem-2.md.
+vem de abordagem-2.json, ao lado do script (qualquer campo pode ser
+sobrescrito com --set chave=valor); com `--background` o programa só gera
+o PNG do fundo e termina. Uso: python abordagem-2.py video.mp4
+[--background] [--set chave=valor ...]. Detalhes em readme.md; dependências
+em requirements.txt, na raiz do repositório.
 """
 
 import argparse
-import json
 import math
 import sys
-import time
 from collections import Counter, deque
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))   # common.py, na raiz
 
 # import torch
 # torch.backends.nnpack.set_flags(False)  # silencia o aviso do NNPACK
@@ -39,10 +41,13 @@ import cv2
 import numpy as np
 from ultralytics import YOLO
 
-CONFIG = Path(__file__).with_suffix(".json")   # abordagem-2.json, na mesma pasta do script
+from common import (BAGAGENS, COR_ABANDONADA, COR_BAGAGEM, COR_PESSOA, PESSOAS, Alerta,
+                    MemoriaIoU, ObjetoRastreado, Trilhas, abrir_escritor, abrir_leitor,
+                    adicionar_argumentos, carregar_config, distancia_entre_caixas,
+                    escrever_linhas, imprimir_relatorio, percorrer_video,
+                    salvar_relatorio_json, validar_abandono)
 
-PERSON_NAMES = {"person", "people"}
-LUGGAGE_NAMES = {"backpack", "handbag", "suitcase", "luggage"}
+CONFIG = Path(__file__).with_suffix(".json")   # abordagem-2.json, na mesma pasta do script
 
 # Rótulos de voto.
 PESSOA, GRUPO, BAGAGEM = "pessoa", "grupo", "bagagem"
@@ -60,12 +65,10 @@ TEXTO_ABANDONADA = "bagagem abandonada"
 TEXTO_ESTACIONARIA = "bagagem estacionaria"   # o cronômetro começou a contar
 
 # Cores (BGR).
-COR_PESSOAS = (0, 220, 0)        # verde: só pessoas
-COR_BAGAGEM = (0, 165, 255)      # laranja: só bagagem
 COR_AMBOS = (0, 255, 255)        # amarelo: pessoas e bagagem
 COR_NENHUMA = (180, 180, 180)    # cinza: nao identificado / analisando
 COR_PADDING = (255, 255, 0)      # ciano: recorte enviado ao YOLO
-COR_ABANDONADA = (0, 0, 255)     # vermelho: bagagem abandonada
+# Verde (só pessoas), laranja (só bagagem) e vermelho (abandonada): ver common.py.
 
 # Cores de "mascara" (BGR).
 MASCARA_Y = (255, 80, 0)         # azul: passou só pelo limiar de Y
@@ -81,7 +84,8 @@ MASCARA_AMBOS = (255, 255, 255)  # branco: passou pelos dois
 class Config:
     """Todos os campos são opcionais no JSON; o que faltar usa o padrão daqui."""
 
-    saida: str = "output/blobs.mp4"      # vídeo de saída
+    saida: str = "output/blobs.mp4"      # vídeo de saída (a pasta é criada se faltar)
+    relatorio_json: Optional[str] = None  # se preenchido, grava o relatório em JSON
 
     # Fundo. Com `fundo` preenchido, esse PNG é usado; senão o fundo é gerado e salvo em
     # `fundo_saida`. Com --background o fundo é sempre gerado.
@@ -122,26 +126,22 @@ class Config:
     stationary_time: float = 2.0         # tempo em segundos parada para contar como estacionária
     stationary_tolerance: float = 15.0   # quantidade em pixels que o centro pode se mexer e ainda contar como parada
 
-    debug: bool = False                  # mostra ID, votos da janela e quando o YOLO volta
+    mostrar_id: bool = True              # escreve o ID da blob no vídeo
+    trilha_segundos: float = 3.0         # segundos de trajetória desenhados (0 desliga)
+
+    debug: bool = False                  # mostra votos da janela, quando o YOLO volta e tempo parada
 
 
 def ler_argumentos():
     p = argparse.ArgumentParser(description="Abandono de bagagem por subtração de fundo + YOLO. "
                                             f"Configuração em {CONFIG.name}.")
-    p.add_argument("video", help="vídeo original")
+    adicionar_argumentos(p)
     p.add_argument("--background", action="store_true",
                    help="só gera o PNG do fundo (em `fundo_saida`) e termina, sem rodar o YOLO")
-    args = p.parse_args()
-    return args.video, args.background
+    return p.parse_args()
 
 
-def carregar_config(caminho=CONFIG):
-    try:
-        with open(caminho, encoding="utf-8") as f:
-            cfg = Config(**json.load(f))
-    except (OSError, json.JSONDecodeError, TypeError) as erro:
-        sys.exit(f"Configuração inválida ({caminho}): {erro}")
-
+def validar(cfg):
     if cfg.blur < 1 or cfg.blur % 2 == 0:
         sys.exit("blur precisa ser ímpar e positivo.")
     if cfg.fundo_segundos <= 0 or cfg.fundo_inicio < 0 or cfg.fundo_passo < 1:
@@ -156,37 +156,12 @@ def carregar_config(caminho=CONFIG):
         sys.exit("limiar_y precisa estar entre 0 e 255, e limiar_cbcr entre 0 e 254.")
     if cfg.join_distance < 0 or cfg.blob_padding < 0:
         sys.exit("join_distance e blob_padding não podem ser negativos.")
-    if cfg.time_to_abandon <= 0:
-        sys.exit("time_to_abandon precisa ser positivo.")
-    if min(cfg.abandon_distance, cfg.abandon_grace, cfg.stationary_time,
-           cfg.stationary_tolerance, cfg.missing_grace) < 0:
-        sys.exit("Tempos e distâncias não podem ser negativos.")
-    return cfg
+    validar_abandono(cfg)
 
 
 # ------------------------------------------------------------------------------------
-# Geometria de caixas (x, y, w, h)
+# Geometria de caixas (x, y, w, h): distancia_entre_caixas e iou estão em common.py
 # ------------------------------------------------------------------------------------
-
-def distancia_entre_caixas(a, b):
-    """Menor distância entre duas caixas. É 0 se se tocam ou se sobrepõem."""
-    ax, ay, aw, ah = a
-    bx, by, bw, bh = b
-    dx = max(0, max(ax, bx) - min(ax + aw, bx + bw))
-    dy = max(0, max(ay, by) - min(ay + ah, by + bh))
-    return math.hypot(dx, dy)
-
-
-def iou(a, b):
-    """IoU entre duas caixas."""
-    ax, ay, aw, ah = a
-    bx, by, bw, bh = b
-    x1, y1 = max(ax, bx), max(ay, by)
-    x2, y2 = min(ax + aw, bx + bw), min(ay + ah, by + bh)
-    inter = max(0, x2 - x1) * max(0, y2 - y1)
-    uniao = aw * ah + bw * bh - inter
-    return inter / uniao if uniao > 0 else 0.0
-
 
 def adicionar_padding(caixa, proporcao, largura_img, altura_img):
     """Aumenta a caixa em `proporcao` do seu tamanho em cada lado, sem sair da imagem."""
@@ -276,6 +251,7 @@ def gerar_fundo(video, cfg):
     fundo = np.clip(np.rint(fundo), 0, 255).astype(np.uint8)
     fundo = cv2.GaussianBlur(fundo, (cfg.blur, cfg.blur), 0)
 
+    Path(cfg.fundo_saida).parent.mkdir(parents=True, exist_ok=True)
     if not cv2.imwrite(cfg.fundo_saida, fundo):
         sys.exit(f"Não consegui salvar o fundo em {cfg.fundo_saida}")
     print(f"Fundo: mediana de {len(quadros)} quadros ({primeiro / fps:.1f} s a "
@@ -381,23 +357,15 @@ class DetectorDeBlobs:
 # Uma blob lembrada entre frames: janela de votos, agenda do YOLO e cronômetro
 # ------------------------------------------------------------------------------------
 
-class Blob:
-    def __init__(self, tamanho_janela, indice):
-        self.caixa = None             # (x, y, w, h) sem padding
+class Blob(ObjetoRastreado):
+    """Uma blob lembrada entre frames: janela de votos do YOLO e agenda do YOLO. A caixa,
+    o cronômetro de abandono e o estado "parada" vêm de ObjetoRastreado (common.py)."""
+
+    def __init__(self, tamanho_janela):
+        super().__init__()
         self.padding = None           # (x, y, w, h) com padding: o recorte do YOLO
-        self.visto_em = 0.0           # tempo do vídeo, em segundos, da última aparição
         self.janela = deque(maxlen=tamanho_janela)   # votos (tupla) de cada execução
-        self.proxima_rodada = indice  # frame a partir do qual o YOLO roda de novo
-
-        # Abandono (só se aplica a uma blob de bagagem sozinha).
-        self.sozinha_desde = None       # tempo do vídeo em que a contagem começou (None: parada)
-        self.interrompida_desde = None  # desde quando ela deixou de estar sozinha
-        self.abandonada = False         # True é final: sem YOLO, rótulo e alerta congelados
-        self.abandonada_em = None       # tempo do vídeo em que virou alerta
-
-        # Estacionária: a posição de referência e desde quando a blob está perto dela.
-        self.ancora = None              # (x, y) do centro da caixa quando ela parou
-        self.parada_desde = None        # tempo do vídeo em que parou
+        self.proxima_rodada = 0       # frame a partir do qual o YOLO roda de novo (0: já)
 
     def contagem(self):
         return Counter(voto for votos in self.janela for voto in votos)
@@ -425,39 +393,10 @@ class Blob:
         pessoas, bagagem = self.rotulos(min_votes)
         return pessoas is not None or bagagem
 
-    def atualizar_parada(self, t_video, tolerancia):
-        """Chamado a cada frame em que a blob aparece, com a caixa já atualizada."""
-        x, y, w, h = self.caixa
-        centro = (x + w / 2, y + h / 2)
-        if (self.ancora is None
-                or math.hypot(centro[0] - self.ancora[0], centro[1] - self.ancora[1]) > tolerancia):
-            self.ancora = centro
-            self.parada_desde = t_video
-
-    def estacionaria(self, t_video, tempo):
-        """True se a blob está parada há pelo menos `tempo` segundos."""
-        return self.parada_desde is not None and t_video - self.parada_desde >= tempo
-
     def so_bagagem(self, min_votes):
         """True se o rótulo válido é bagagem, sem pessoa nem grupo."""
         pessoas, bagagem = self.rotulos(min_votes)
         return pessoas is None and bagagem
-
-    def atualizar_isolamento(self, sozinha, t_video, tolerancia):
-        """Cronômetro de abandono. `sozinha`: neste frame é bagagem sem acompanhante.
-
-        A contagem só zera depois de `tolerancia` segundos seguidos sem estar sozinha;
-        uma interrupção mais curta é ignorada.
-        """
-        if sozinha:
-            self.interrompida_desde = None
-            if self.sozinha_desde is None:
-                self.sozinha_desde = t_video
-            return
-        if self.interrompida_desde is None:
-            self.interrompida_desde = t_video
-        if t_video - self.interrompida_desde >= tolerancia:
-            self.sozinha_desde = None
 
     def texto_e_cor(self, min_votes):
         if not self.janela:
@@ -466,60 +405,12 @@ class Blob:
         if pessoas and bagagem:
             cor = COR_AMBOS
         elif pessoas:
-            cor = COR_PESSOAS
+            cor = COR_PESSOA
         elif bagagem:
             cor = COR_BAGAGEM
         else:
             cor = COR_NENHUMA
         return TEXTOS[(pessoas, bagagem)], cor
-
-
-class MemoriaDeBlobs:
-    """Liga as blobs de cada frame às lembradas, por IoU (guloso, um para um)."""
-
-    def __init__(self, cfg):
-        self.cfg = cfg
-        self.blobs = {}        # id -> Blob
-        self.proximo_id = 1
-
-    def atualizar(self, encontradas, indice, t_video):
-        """encontradas: lista de (caixa, padding). Devolve [(id, Blob)] presentes no frame."""
-        c = self.cfg
-        pares = []
-        for id_, b in self.blobs.items():
-            for i, (caixa, _) in enumerate(encontradas):
-                valor = iou(b.caixa, caixa)
-                if valor >= c.iou_threshold:
-                    pares.append((valor, id_, i))
-        pares.sort(reverse=True)
-
-        id_da_blob = {}
-        ids_usados = set()
-        for _, id_, i in pares:
-            if id_ in ids_usados or i in id_da_blob:
-                continue
-            ids_usados.add(id_)
-            id_da_blob[i] = id_
-
-        presentes = []
-        for i, (caixa, padding) in enumerate(encontradas):
-            id_ = id_da_blob.get(i)
-            if id_ is None:
-                id_ = self.proximo_id
-                self.proximo_id += 1
-                self.blobs[id_] = Blob(c.vote_window, indice)
-            b = self.blobs[id_]
-            b.caixa, b.padding, b.visto_em = caixa, padding, t_video
-            b.atualizar_parada(t_video, c.stationary_tolerance)
-            presentes.append((id_, b))
-
-        # Esquece blobs que sumiram há mais de missing_grace segundos. As abandonadas
-        # ficam para sempre: o alerta não some, e a ligação por IoU evita duplicá-lo.
-        for id_ in [k for k, b in self.blobs.items()
-                    if not b.abandonada and t_video - b.visto_em > c.missing_grace]:
-            del self.blobs[id_]
-
-        return presentes
 
 
 # ------------------------------------------------------------------------------------
@@ -536,7 +427,7 @@ class Rotulador:
         nomes = self.modelo.names
         if isinstance(nomes, list):
             nomes = dict(enumerate(nomes))
-        self.classes = [i for i, n in nomes.items() if str(n).lower() in PERSON_NAMES | LUGGAGE_NAMES]
+        self.classes = [i for i, n in nomes.items() if str(n).lower() in PESSOAS | BAGAGENS]
         if not self.classes:
             sys.exit(f"O modelo não tem classes de pessoa ou bagagem. Classes dele: {nomes}")
 
@@ -562,9 +453,9 @@ class Rotulador:
                 continue  # só na margem do padding: pertence a outra blob
 
             nome = str(resultado.names[int(classe)]).lower()
-            if nome in PERSON_NAMES:
+            if nome in PESSOAS:
                 pessoas += 1
-            elif nome in LUGGAGE_NAMES:
+            elif nome in BAGAGENS:
                 bagagens += 1
 
         votos = []
@@ -603,10 +494,7 @@ def verificar_abandono(presentes, t_video, cfg):
         sozinha = (b.so_bagagem(cfg.min_votes)
                    and b.estacionaria(t_video, cfg.stationary_time)
                    and not tem_acompanhante(b, presentes, cfg))
-        b.atualizar_isolamento(sozinha, t_video, cfg.abandon_grace)
-        if b.sozinha_desde is not None and t_video - b.sozinha_desde >= cfg.time_to_abandon:
-            b.abandonada = True
-            b.abandonada_em = t_video
+        if b.avaliar_abandono(sozinha, t_video, cfg):
             novas.append((id_, b))
     return novas
 
@@ -615,14 +503,19 @@ def verificar_abandono(presentes, t_video, cfg):
 # Passo 3: análise e desenho de cada frame
 # ------------------------------------------------------------------------------------
 
-def analisar(frame, indice, t_video, detector, memoria, rotulador, cfg, alertas):
+def analisar(frame, indice, t_video, detector, memoria, rotulador, trilhas, cfg, alertas):
     """Blobs, votos do YOLO e abandono de um frame.
 
     Devolve as blobs presentes no frame, [(id, Blob)]. Cada alerta novo entra em `alertas`
-    como (id da blob, instante do alerta, instante em que ficou sozinha).
+    como um Alerta (id da blob, instante do alerta, instante em que ficou sozinha, caixa).
     """
-    # 1. Blobs do frame e ligação com as lembradas: todo frame, é barato.
-    presentes = memoria.atualizar(detector.encontrar(frame), indice, t_video)
+    # 1. Blobs do frame e ligação com as lembradas por IoU: todo frame, é barato.
+    encontradas = detector.encontrar(frame)
+    presentes = []
+    for i, id_, b in memoria.atualizar([caixa for caixa, _ in encontradas], t_video):
+        b.padding = encontradas[i][1]
+        trilhas.registrar(id_, t_video, b.caixa)
+        presentes.append((id_, b))
 
     # 2. YOLO nas blobs cuja vez chegou. O próximo intervalo depende de a blob estar
     #    identificada depois do voto novo.
@@ -636,7 +529,7 @@ def analisar(frame, indice, t_video, detector, memoria, rotulador, cfg, alertas)
 
     # 3. Abandono: cronômetro de cada bagagem sozinha e alertas novos (sem YOLO).
     for id_, b in verificar_abandono(presentes, t_video, cfg):
-        alertas.append((id_, t_video, b.sozinha_desde))
+        alertas.append(Alerta(id_, t_video, b.sozinha_desde, b.caixa))
 
     return presentes
 
@@ -656,7 +549,7 @@ def desenhar_blob(imagem, id_, b, indice, t_video, cfg):
         cv2.rectangle(imagem, (px, py), (px + pw, py + ph), COR_PADDING, 1)
     cv2.rectangle(imagem, (x, y), (x + w, y + h), cor, espessura)
 
-    linhas = [texto]
+    linhas = [(f"#{id_} " if cfg.mostrar_id else "") + texto]
     if b.sozinha_desde is not None:
         sozinha = t_video - b.sozinha_desde
         if b.abandonada:
@@ -665,20 +558,16 @@ def desenhar_blob(imagem, id_, b, indice, t_video, cfg):
             linhas.append(f"sozinha {sozinha:.1f}/{cfg.time_to_abandon:g} s")
     if cfg.debug:
         if b.abandonada:
-            linhas.append(f"#{id_} congelada (alerta em {b.abandonada_em:.1f} s)")
+            linhas.append(f"{'' if cfg.mostrar_id else f'#{id_} '}congelada (alerta em {b.abandonada_em:.1f} s)")
         else:
             votos = " ".join(f"{k}={v}" for k, v in sorted(b.contagem().items())) or "sem votos"
             parada = t_video - b.parada_desde if b.parada_desde is not None else 0.0
-            linhas.append(f"#{id_} janela={len(b.janela)}/{cfg.vote_window} {votos} "
+            prefixo = "" if cfg.mostrar_id else f"#{id_} "
+            linhas.append(f"{prefixo}janela={len(b.janela)}/{cfg.vote_window} {votos} "
                           f"yolo+{b.proxima_rodada - indice} parada {parada:.1f} s")
 
-    # Debaixo da blob; se não couber, acima dela.
-    y_texto = py + ph + 16
-    if y_texto + 16 * (len(linhas) - 1) > imagem.shape[0] - 4:
-        y_texto = max(16, py - 6 - 16 * (len(linhas) - 1))
-    for k, linha in enumerate(linhas):
-        cv2.putText(imagem, linha, (px, y_texto + 16 * k), cv2.FONT_HERSHEY_SIMPLEX,
-                    0.55, cor, 2, cv2.LINE_AA)
+    # Debaixo da blob (do recorte do YOLO); se não couber, acima dela.
+    escrever_linhas(imagem, b.padding, linhas, cor)
 
 
 def pintar_limiares(imagem, passou_y, passou_cbcr):
@@ -695,15 +584,24 @@ def pintar_limiares(imagem, passou_y, passou_cbcr):
     cv2.addWeighted(camada, 0.5, imagem, 0.5, 0, dst=imagem)
 
 
-def desenhar(frame, presentes, memoria, detector, indice, t_video, cfg):
+def cor_da_blob(b, cfg):
+    """A mesma cor que desenhar_blob usa para a caixa; serve para a trilha."""
+    return COR_ABANDONADA if b.abandonada else b.texto_e_cor(cfg.min_votes)[1]
+
+
+def desenhar(frame, presentes, memoria, trilhas, detector, indice, t_video, cfg):
     """Desenha direto no frame (o YOLO já usou os recortes limpos)."""
     if cfg.mascara:
         pintar_limiares(frame, *detector.limiares)
+    trilhas.podar(t_video)
+    for id_, b in presentes:
+        if not b.abandonada:
+            trilhas.desenhar(frame, id_, cor_da_blob(b, cfg))
     ids_presentes = {id_ for id_, _ in presentes}
     for id_, b in presentes:
         desenhar_blob(frame, id_, b, indice, t_video, cfg)
     # Abandonada que não foi detectada neste frame fica no último lugar visto.
-    for id_, b in memoria.blobs.items():
+    for id_, b in memoria.objetos.items():
         if b.abandonada and id_ not in ids_presentes:
             desenhar_blob(frame, id_, b, indice, t_video, cfg)
 
@@ -712,95 +610,54 @@ def desenhar(frame, presentes, memoria, detector, indice, t_video, cfg):
 # Vídeo, laço principal e relatório
 # ------------------------------------------------------------------------------------
 
-@dataclass
-class Resultado:
-    frames: int           # frames processados
-    segundos: float       # tempo gasto, do relógio
-    fps_video: float
-    execucoes_yolo: int   # quantas vezes o YOLO rodou
-    alertas: list         # (id da blob, instante do alerta, instante em que ficou sozinha)
-
-
-def abrir_video(video, fundo, cfg):
-    """Devolve (leitor, escritor, fps do vídeo). Confere se o fundo tem o tamanho do vídeo."""
-    leitor = cv2.VideoCapture(video)
-    if not leitor.isOpened():
-        sys.exit(f"Não consegui abrir o vídeo: {video}")
-    fps = leitor.get(cv2.CAP_PROP_FPS) or 30.0
-    largura = int(leitor.get(cv2.CAP_PROP_FRAME_WIDTH))
-    altura = int(leitor.get(cv2.CAP_PROP_FRAME_HEIGHT))
-
+def processar_video(video, fundo, cfg):
+    """Lê, analisa, desenha e escreve cada frame.
+    Devolve (frames, segundos, fps do vídeo, execuções do YOLO, alertas)."""
+    leitor, fps_video, largura, altura = abrir_leitor(video)
     if fundo.shape[:2] != (altura, largura):
         sys.exit(f"O fundo é {fundo.shape[1]}x{fundo.shape[0]}, mas o vídeo é {largura}x{altura}. "
                  f"Gere o fundo a partir deste mesmo vídeo (--background).")
-
-    escritor = cv2.VideoWriter(cfg.saida, cv2.VideoWriter_fourcc(*"mp4v"), fps, (largura, altura))
-    if not escritor.isOpened():
-        sys.exit(f"Não consegui criar o vídeo de saída: {cfg.saida}")
-    return leitor, escritor, fps
-
-
-def processar_video(video, fundo, cfg):
-    """Lê, analisa, desenha e escreve cada frame. Devolve um Resultado."""
-    leitor, escritor, fps_video = abrir_video(video, fundo, cfg)
-    total = int(leitor.get(cv2.CAP_PROP_FRAME_COUNT))
+    escritor = abrir_escritor(cfg.saida, fps_video, largura, altura)
 
     detector = DetectorDeBlobs(fundo, cfg)
-    memoria = MemoriaDeBlobs(cfg)
+    memoria = MemoriaIoU(lambda: Blob(cfg.vote_window), cfg.iou_threshold, cfg.missing_grace,
+                         cfg.stationary_tolerance)
     rotulador = Rotulador(cfg)
+    trilhas = Trilhas(cfg.trilha_segundos)
     alertas = []
 
-    indice = 0
-    inicio = time.perf_counter()
-    try:
-        while True:
-            ok, frame = leitor.read()
-            if not ok:
-                break
-            t_video = indice / fps_video
-            presentes = analisar(frame, indice, t_video, detector, memoria, rotulador, cfg, alertas)
-            desenhar(frame, presentes, memoria, detector, indice, t_video, cfg)
-            escritor.write(frame)
-            indice += 1
-            sys.stdout.write(f"\rframe {indice}/{total}")
-            sys.stdout.flush()
-    finally:
-        leitor.release()
-        escritor.release()
-    return Resultado(indice, time.perf_counter() - inicio, fps_video, rotulador.execucoes, alertas)
+    def por_frame(frame, indice, t_video):
+        presentes = analisar(frame, indice, t_video, detector, memoria, rotulador, trilhas,
+                             cfg, alertas)
+        desenhar(frame, presentes, memoria, trilhas, detector, indice, t_video, cfg)
 
-
-def relatorio_final(r, cfg):
-    fps_medio = r.frames / r.segundos
-    print(f"Pronto: {r.frames} frames em {r.segundos:.1f} s, salvos em {cfg.saida}")
-    print(f"FPS médio: {fps_medio:.1f} (o vídeo tem {r.fps_video:.1f} fps: "
-          f"{fps_medio / r.fps_video:.2f}x o tempo real)")
-    print(f"YOLO rodou {r.execucoes_yolo} vezes ({r.execucoes_yolo / r.frames:.2f} por frame)")
-    print(f"Alertas de bagagem abandonada: {len(r.alertas)}")
-    for id_, t_alerta, t_sozinha in r.alertas:
-        print(f"  blob #{id_}: sozinha desde {t_sozinha:.1f} s, alerta em {t_alerta:.1f} s do vídeo")
+    frames, segundos = percorrer_video(leitor, escritor, fps_video, por_frame)
+    return frames, segundos, fps_video, rotulador.execucoes, alertas
 
 
 def main():
-    video, so_fundo = ler_argumentos()
-    cfg = carregar_config()
+    args = ler_argumentos()
+    cfg = carregar_config(Config, CONFIG, args.sobrescritas, validar)
 
     # 1. Fundo: o PNG do JSON, se houver; senão (ou com --background) gera um novo.
-    if cfg.fundo and not so_fundo:
+    if cfg.fundo and not args.background:
         fundo = carregar_fundo(cfg.fundo)
     else:
-        fundo = gerar_fundo(video, cfg)
-    if so_fundo:
+        fundo = gerar_fundo(args.video, cfg)
+    if args.background:
         return
 
     # 2. Inferência no vídeo inteiro.
-    resultado = processar_video(video, fundo, cfg)
+    frames, segundos, fps_video, execucoes, alertas = processar_video(args.video, fundo, cfg)
     print()   # termina a linha de progresso
-    if resultado.frames == 0:
+    if frames == 0:
         sys.exit("Nenhum frame foi processado.")
 
     # 3. Relatório.
-    relatorio_final(resultado, cfg)
+    imprimir_relatorio("blob", frames, segundos, fps_video, cfg.saida, execucoes, alertas)
+    if cfg.relatorio_json:
+        salvar_relatorio_json(cfg.relatorio_json, "abordagem-2", args.video, cfg.saida, frames,
+                              segundos, fps_video, execucoes, alertas, cfg)
 
 
 if __name__ == "__main__":

@@ -1,4 +1,43 @@
-yolo26n_openvino_model, imgsz = 640
-	3021 frames em 449.7 s
-	FPS médio: 6.7 (o vídeo tem 30.0 fps: 0.22x o tempo real)
-	Alertas de bagagem abandonada: 0
+Celeron N4020
+	yolo26n imgsz = 640
+		3021 frames em 587.8 s, salvos em output/yolo.mp4
+		FPS médio: 5.1 (o vídeo tem 30.0 fps: 0.17x o tempo real)
+		YOLO rodou 1007 vezes (0.33 por frame)
+		Alertas de bagagem abandonada: 0
+
+	yolo26n imgsz = 1024
+		3021 frames em 1090.7 s, salvos em output/yolo.mp4
+		FPS médio: 2.8 (o vídeo tem 30.0 fps: 0.09x o tempo real)
+		YOLO rodou 1007 vezes (0.33 por frame)
+		Alertas de bagagem abandonada: 0
+
+AMD Ryzen 5 5600GT
+	yolo26s_openvino_model, imgsz = 1024, input=sample.mp4
+	 	3021 frames em 200.7 s, salvos em output/yolo.mp4
+		FPS médio: 15.1 (o vídeo tem 30.0 fps: 0.50x o tempo real)
+		YOLO rodou 1007 vezes (0.33 por frame)
+		Alertas de bagagem abandonada: 1
+		  bagagem #79: sozinha desde 69.0 s, alerta em 79.0 s do vídeo
+
+	yolo26s_openvino_model, imgsz = 1024, input=AVSSS07_EASY.mpg
+		5474 frames em 338.3 s, salvos em output/AVSSS07_EASY.mp4
+		FPS médio: 16.2 (o vídeo tem 30.0 fps: 0.54x o tempo real)
+		YOLO rodou 1825 vezes (0.33 por frame)
+		Alertas de bagagem abandonada: 1
+		  bagagem #37: sozinha desde 96.0 s, alerta em 106.0 s do vídeo
+
+	yolo26s_openvino_model, imgsz = 1024, input=AVSSS07_MEDIUM.mpg
+		4834 frames em 305.0 s, salvos em output/AVSSS07_MEDIUM.mp4
+		FPS médio: 15.8 (o vídeo tem 30.0 fps: 0.53x o tempo real)
+		YOLO rodou 1612 vezes (0.33 por frame)
+		Alertas de bagagem abandonada: 3
+		  bagagem #126: sozinha desde 92.4 s, alerta em 102.5 s do vídeo
+		  bagagem #183: sozinha desde 92.5 s, alerta em 102.8 s do vídeo
+		  bagagem #92: sozinha desde 92.6 s, alerta em 103.8 s do vídeo
+
+	yolo26s_openvino_model, imgsz = 1024, input=AVSSS07_HARD.mpg
+		5311 frames em 335.3 s, salvos em output/AVSSS07_HARD.mp4
+		FPS médio: 15.8 (o vídeo tem 25.0 fps: 0.63x o tempo real)
+		YOLO rodou 1771 vezes (0.33 por frame)
+		Alertas de bagagem abandonada: 1
+		  bagagem #212: sozinha desde 161.2 s, alerta em 171.2 s do vídeo

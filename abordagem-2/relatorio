@@ -1,0 +1,61 @@
+Celeron N4020
+	yolo26n_openvino_model, imgsz=192, Celeron N4020, input=sample.mp4
+		Fundo: mediana de 15 quadros (0.0 s a 0.5 s, 1 a cada 1), salvo em background.png
+		3021 frames em 94.3 s, salvos em output/sample.mp4
+		FPS médio: 32.0 (o vídeo tem 30.0 fps: 1.07x o tempo real)
+		YOLO rodou 664 vezes (0.22 por frame)
+		Alertas de bagagem abandonada: 1
+		  blob #94: sozinha desde 70.8 s, alerta em 80.8 s do vídeo
+
+	yolo26n_openvino_model, imgsz=192, Celeron N4020, input=AVSSS07_EASY.mpg
+		Fundo: mediana de 15 quadros (0.0 s a 0.5 s, 1 a cada 1), salvo em background.png
+		5474 frames em 198.2 s, salvos em output/AVSSS07_EASY.mp4
+		FPS médio: 27.6 (o vídeo tem 30.0 fps: 0.92x o tempo real)
+		YOLO rodou 1579 vezes (0.29 por frame)
+		Alertas de bagagem abandonada: 0
+
+	yolo26n_openvino_model, imgsz=192, Celeron N4020, input=AVSSS07_MEDIUM.mpg
+		Fundo: mediana de 15 quadros (0.0 s a 0.5 s, 1 a cada 1), salvo em background.png
+		4834 frames em 199.8 s, salvos em output/AVSSS07_MEDIUM.mp4
+		FPS médio: 24.2 (o vídeo tem 30.0 fps: 0.81x o tempo real)
+		YOLO rodou 1880 vezes (0.39 por frame)
+		Alertas de bagagem abandonada: 1
+		  blob #68: sozinha desde 94.0 s, alerta em 104.0 s do vídeo
+
+	yolo26n_openvino_model, imgsz=192, Celeron N4020, input=AVSSS07_HARD.mpg
+		Fundo: mediana de 12 quadros (0.0 s a 0.5 s, 1 a cada 1), salvo em background.png
+		5311 frames em 249.9 s, salvos em output/AVSSS07_HARD.mp4
+		FPS médio: 21.3 (o vídeo tem 25.0 fps: 0.85x o tempo real)
+		YOLO rodou 2763 vezes (0.52 por frame)
+		Alertas de bagagem abandonada: 0
+
+AMD Ryzen 5600GT
+	yolo26n_openvino_model, imgsz=192, input=sample.mp4
+		Fundo: mediana de 15 quadros (0.0 s a 0.5 s, 1 a cada 1), salvo em background.png
+		3021 frames em 23.8 s, salvos em output/blobs.mp4
+		FPS médio: 127.0 (o vídeo tem 30.0 fps: 4.23x o tempo real)
+		YOLO rodou 664 vezes (0.22 por frame)
+		Alertas de bagagem abandonada: 1
+		  blob #94: sozinha desde 70.8 s, alerta em 80.8 s do vídeo
+
+	yolo26n_openvino_model, imgsz=192, input=AVSSS07_EASY.mpg
+		Fundo: mediana de 15 quadros (0.0 s a 0.5 s, 1 a cada 1), salvo em background.png
+		5474 frames em 59.8 s, salvos em output/AVSSS07_EASY.mp4
+		FPS médio: 91.5 (o vídeo tem 30.0 fps: 3.05x o tempo real)
+		YOLO rodou 1579 vezes (0.29 por frame)
+		Alertas de bagagem abandonada: 0
+
+	yolo26n_openvino_model, imgsz=192, input=AVSSS07_MEDIUM.mpg
+		Fundo: mediana de 15 quadros (0.0 s a 0.5 s, 1 a cada 1), salvo em background.png
+		Pronto: 4834 frames em 50.5 s, salvos em output/AVSSS07_MEDIUM.mp4
+		FPS médio: 95.6 (o vídeo tem 30.0 fps: 3.19x o tempo real)
+		YOLO rodou 1880 vezes (0.39 por frame)
+		Alertas de bagagem abandonada: 1
+		  blob #68: sozinha desde 94.0 s, alerta em 104.0 s do vídeo
+
+	yolo26n_openvino_model, imgsz=192, input=AVSSS07_HARD.mpg
+		Fundo: mediana de 12 quadros (0.0 s a 0.5 s, 1 a cada 1), salvo em background.png
+		5311 frames em 61.8 s, salvos em output/AVSSS07_HARD.mp4
+		FPS médio: 85.9 (o vídeo tem 25.0 fps: 3.44x o tempo real)
+		YOLO rodou 2763 vezes (0.52 por frame)
+		Alertas de bagagem abandonada: 0

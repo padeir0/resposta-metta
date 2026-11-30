@@ -20,16 +20,19 @@ Se `--background` for passado, o programa executa só o passo 1 e termina.
 ## Instalação e dependências
 
 - Python 3.8 ou mais novo.
-- Bibliotecas:
+- Bibliotecas (a partir da raiz do repositório; o `ultralytics` já traz o `torch`):
 
 ```
-pip install ultralytics opencv-python numpy
+pip install -r requirements.txt
 ```
 
-- `ultralytics` já traz o `torch`.
-- O modelo (`model` no JSON) é um `.pt` do YOLO. O `ultralytics` baixa os pesos oficiais na primeira
-  execução se o arquivo não existir. Para usar uma pasta OpenVINO (`yolo26n_openvino_model/`), exporte o
-  modelo antes com o mesmo `imgsz` que você vai usar (o `openvino` pode ser pedido na exportação).
+- O `abordagem-2.py` importa `common.py`, que fica na raiz do repositório (código que as duas
+  abordagens compartilham: configuração, IoU, cronômetro de abandono, trilhas, vídeo e relatório).
+- O modelo (`model` no JSON) é um `.pt` do YOLO ou uma pasta OpenVINO. O `abordagem-2.json` entregue
+  aponta para `yolo26n_openvino_model/`, que **não** está no repositório (`.gitignore`): gere-a uma vez
+  com `python setup-openvino.py`, que exporta com `imgsz=192`, o mesmo valor do JSON (com OpenVINO, o
+  `imgsz` da exportação e o do JSON precisam ser iguais). Sem OpenVINO, use `--set model=yolo26n.pt`:
+  o `ultralytics` baixa os pesos oficiais na primeira execução.
 - O vídeo de saída é gravado em MP4 (codec `mp4v`).
 
 ## Como rodar
@@ -37,23 +40,32 @@ pip install ultralytics opencv-python numpy
 ```
 python abordagem-2.py ../input/sample.mp4                # gera o fundo (ou usa o do JSON) e processa o vídeo
 python abordagem-2.py ../input/sample.mp4 --background   # só gera o PNG do fundo e termina
+python abordagem-2.py ../input/sample.mp4 --set saida=output/teste.mp4 --set limiar_y=30
 ```
 
-O **único argumento** é o caminho do vídeo (mais a opção `--background`). Todo o resto está em
+O **único argumento obrigatório** é o caminho do vídeo (mais `--background`). Todo o resto está em
 `abordagem-2.json`, que precisa estar **na mesma pasta do script** e ter o mesmo nome dele
 (`abordagem-2.py` → `abordagem-2.json`). Todos os campos são opcionais; o que faltar usa o padrão da tabela
 abaixo. Um campo desconhecido (por exemplo, um erro de digitação) faz o programa parar com uma
-mensagem, em vez de ser ignorado.
+mensagem, em vez de ser ignorado. `--set chave=valor` (repetível) sobrescreve um campo sem editar o
+JSON; o valor é lido como JSON (`--set fundo=null`, `--set mascara=false`) e, se não for JSON válido,
+vale como texto. Caminhos relativos (`saida`, `fundo`, `model`...) são relativos à pasta de onde o
+programa é executado: rode de dentro de `abordagem-2/`.
 
-A pasta do `saida` (por exemplo `output/`) precisa existir.
+A pasta do `saida` (e a do `fundo_saida` e do `relatorio_json`) é criada se não existir.
 
-## Configuração (`14-blobs.json`)
+O vídeo do desafio é o `sample.mp4` completo (100,7 s). O `sample-cutted.mp4` é só o trecho de
+42,9 s a 72,7 s: nele o dono da mochila se afasta por volta de 69 s e o vídeo acaba 3,7 s depois, menos
+que o `time_to_abandon` (10 s), então não há como emitir alerta nele.
+
+## Configuração (`abordagem-2.json`)
 
 ### Saída
 
 | Campo | Padrão | O que faz |
 |---|---|---|
 | `saida` | `output/blobs.mp4` | Vídeo de saída com as caixas e os alertas. |
+| `relatorio_json` | `null` | Se preenchido, grava o relatório (fps, execuções do YOLO, alertas com caixa e tempos, configuração usada) neste JSON. É o que `comparacao/comparar.py` lê. |
 
 ### Fundo
 
@@ -81,7 +93,7 @@ A pasta do `saida` (por exemplo `output/`) precisa existir.
 |---|---|---|
 | `area_min` | `400` | Área mínima da blob já junta. Blobs menores são descartadas. |
 | `kernel` | `5` | Tamanho do kernel da morfologia (abertura e fechamento da máscara). |
-| `join_distance` | `20.0` | Pedaços de máscara mais perto que isso viram uma blob só (por exemplo, uma pessoa dividida por uma grade). |
+| `join_distance` | `10.0` (o `abordagem-2.json` usa `20.0`) | Pedaços de máscara mais perto que isso viram uma blob só (por exemplo, uma pessoa dividida por uma grade). |
 | `blob_padding` | `0.1` | Margem extra do recorte enviado ao YOLO, como fração do tamanho da blob. |
 | `iou_threshold` | `0.30` | IoU mínimo para ligar uma blob do frame atual a uma já lembrada. |
 | `missing_grace` | `2.0` | Segundos sem ver uma blob até esquecê-la (o cronômetro dela se perde). |
@@ -108,11 +120,13 @@ A pasta do `saida` (por exemplo `output/`) precisa existir.
 | `stationary_time` | `2.0` | Segundos parada para contar como estacionária. |
 | `stationary_tolerance` | `15.0` | Quanto o centro da caixa pode se mexer, em pixels, e ainda contar como parado. |
 
-### Outros
+### Visualização e depuração
 
 | Campo | Padrão | O que faz |
 |---|---|---|
-| `debug` | `false` | Escreve sob cada blob o ID, os votos da janela, em quantos frames o YOLO volta e há quanto tempo ela está parada. |
+| `mostrar_id` | `true` | Escreve o ID da blob (`#12`) antes do rótulo. |
+| `trilha_segundos` | `3.0` | Desenha a trajetória dos últimos N segundos de cada blob (linha no chão, do ponto médio da base da caixa, na cor do rótulo). `0` desliga. |
+| `debug` | `false` | Escreve sob cada blob os votos da janela, em quantos frames o YOLO volta e há quanto tempo ela está parada. |
 
 ## Passo 1: o fundo
 
@@ -194,19 +208,21 @@ uma para uma. Sem par, nasce uma blob nova com um ID novo. Uma blob não vista p
 
 ## Passo 3: saída
 
-Vídeo (`saida`): caixas coloridas por rótulo (verde: pessoas; laranja: bagagem; amarelo: os dois; cinza:
+Vídeo (`saida`): o ID de cada blob (`mostrar_id`), a trajetória recente dela (`trilha_segundos`), caixas coloridas por rótulo (verde: pessoas; laranja: bagagem; amarelo: os dois; cinza:
 sem rótulo; vermelho: abandonada) e o recorte do YOLO em ciano. Uma bagagem em contagem mostra
 `bagagem estacionaria` e `sozinha X/T s`; uma abandonada mostra `bagagem abandonada` e `sozinha ha X s`.
 
 Durante o processamento aparece só um contador `frame i/total`. No final, o relatório:
 
 ```
-Pronto: 360 frames em 1.0 s, salvos em output/blobs.mp4
-FPS médio: 377.2 (o vídeo tem 30.0 fps: 12.57x o tempo real)
-YOLO rodou 29 vezes (0.08 por frame)
+Pronto: 3021 frames em 35.6 s, salvos em output/blobs.mp4
+FPS médio: 84.9 (o vídeo tem 30.0 fps: 2.83x o tempo real)
+YOLO rodou 660 vezes (0.22 por frame)
 Alertas de bagagem abandonada: 1
-  blob #2: sozinha desde 5.0 s, alerta em 8.0 s do vídeo
+  blob #94: sozinha desde 70.8 s, alerta em 80.8 s do vídeo
 ```
+
+(Saída real no `sample.mp4` completo, numa máquina de 2 vCPUs; o fps depende da máquina.)
 
 "YOLO rodou N vezes" conta cada execução no recorte de uma blob. Uma execução é bem mais barata que
 rodar o YOLO no quadro inteiro, mas pode haver várias por frame (uma por blob).

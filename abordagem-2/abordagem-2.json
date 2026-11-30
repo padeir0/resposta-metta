@@ -34,5 +34,8 @@
   "stationary_time": 2.0,
   "stationary_tolerance": 15.0,
 
+  "mostrar_id": true,
+  "trilha_segundos": 3.0,
+
   "debug": false
 }

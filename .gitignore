@@ -1,3 +1,4 @@
 ignore.*
 *_openvino_model
 *.pt
+__pycache__/
