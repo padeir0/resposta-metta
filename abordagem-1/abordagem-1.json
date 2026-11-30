@@ -1,6 +1,6 @@
 {
-  "saida": "output/yolo.mp4",
-  "model": "yolo26s",
+  "saida": "output/output.mp4",
+  "model": "yolo26s_openvino_model/",
   "tracker": "bytetrack.yaml",
   "imgsz": 1024,
   "stride": 3,

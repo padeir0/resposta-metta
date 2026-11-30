@@ -84,7 +84,7 @@ MASCARA_AMBOS = (255, 255, 255)  # branco: passou pelos dois
 class Config:
     """Todos os campos são opcionais no JSON; o que faltar usa o padrão daqui."""
 
-    saida: str = "output/blobs.mp4"      # vídeo de saída (a pasta é criada se faltar)
+    saida: str = "output/output.mp4"      # vídeo de saída (a pasta é criada se faltar)
     relatorio_json: Optional[str] = None  # se preenchido, grava o relatório em JSON
 
     # Fundo. Com `fundo` preenchido, esse PNG é usado; senão o fundo é gerado e salvo em

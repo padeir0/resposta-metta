@@ -43,7 +43,7 @@ python abordagem-2.py ../input/sample.mp4 --background   # só gera o PNG do fun
 python abordagem-2.py ../input/sample.mp4 --set saida=output/teste.mp4 --set limiar_y=30
 ```
 
-O **único argumento obrigatório** é o caminho do vídeo (mais `--background`). Todo o resto está em
+O **único argumento obrigatório** é o caminho do vídeo. Todo o resto está em
 `abordagem-2.json`, que precisa estar **na mesma pasta do script** e ter o mesmo nome dele
 (`abordagem-2.py` → `abordagem-2.json`). Todos os campos são opcionais; o que faltar usa o padrão da tabela
 abaixo. Um campo desconhecido (por exemplo, um erro de digitação) faz o programa parar com uma
@@ -54,9 +54,7 @@ programa é executado: rode de dentro de `abordagem-2/`.
 
 A pasta do `saida` (e a do `fundo_saida` e do `relatorio_json`) é criada se não existir.
 
-O vídeo do desafio é o `sample.mp4` completo (100,7 s). O `sample-cutted.mp4` é só o trecho de
-42,9 s a 72,7 s: nele o dono da mochila se afasta por volta de 69 s e o vídeo acaba 3,7 s depois, menos
-que o `time_to_abandon` (10 s), então não há como emitir alerta nele.
+O vídeo do desafio é o `sample.mp4` completo (100,7 s).
 
 ## Configuração (`abordagem-2.json`)
 
@@ -64,7 +62,7 @@ que o `time_to_abandon` (10 s), então não há como emitir alerta nele.
 
 | Campo | Padrão | O que faz |
 |---|---|---|
-| `saida` | `output/blobs.mp4` | Vídeo de saída com as caixas e os alertas. |
+| `saida` | `output/desafio.mp4` | Vídeo de saída com as caixas e os alertas. |
 | `relatorio_json` | `null` | Se preenchido, grava o relatório (fps, execuções do YOLO, alertas com caixa e tempos, configuração usada) neste JSON. É o que `comparacao/comparar.py` lê. |
 
 ### Fundo

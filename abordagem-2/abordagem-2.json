@@ -1,5 +1,5 @@
 {
-  "saida": "output/blobs.mp4",
+  "saida": "output/output.mp4",
 
   "fundo": null,
   "fundo_saida": "background.png",

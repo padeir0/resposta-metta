@@ -61,9 +61,9 @@ TEXTO_ABANDONADA = "bagagem abandonada"
 
 @dataclass
 class Config:
-    saida: str = "output/abordagem-1.mp4"   # vídeo de saída (a pasta é criada se faltar)
+    saida: str = "output/output.mp4"        # vídeo de saída (a pasta é criada se faltar)
     relatorio_json: Optional[str] = None    # se preenchido, grava o relatório em JSON
-    model: str = "yolo26n.pt"            # modelo do YOLO (.pt ou pasta OpenVINO)
+    model: str = "yolo26s_openvino_model/"  # modelo do YOLO (.pt ou pasta OpenVINO)
     tracker: str = "bytetrack.yaml"      # tracker das pessoas (só ByteTrack)
     imgsz: int = 640                     # tamanho com que o YOLO recebe o quadro
     stride: int = 3                      # roda o YOLO a cada N frames

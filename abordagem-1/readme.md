@@ -25,9 +25,9 @@ programa é executado. A pasta de `saida` é criada se não existir.
 |---|---|---|
 | `saida` | `output/abordagem-1.mp4` | Vídeo de saída. |
 | `relatorio_json` | `null` | Se preenchido, grava o relatório (fps, execuções do YOLO, alertas, configuração) em JSON. |
-| `model` | `yolo26n.pt` | Modelo do YOLO (`.pt` ou pasta OpenVINO; com OpenVINO o `imgsz` precisa ser o da exportação). |
+| `model` | `yolo26s_openvino_model/` | Modelo do YOLO (`.pt` ou pasta OpenVINO; com OpenVINO o `imgsz` precisa ser o da exportação). |
 | `tracker` | `bytetrack.yaml` | Configuração do ByteTrack das pessoas (só ByteTrack). |
-| `imgsz` | `640` | Tamanho com que o YOLO recebe o quadro. |
+| `imgsz` | `1024` | Tamanho com que o YOLO recebe o quadro. |
 | `stride` | `3` | Roda o YOLO a cada N frames. Nos outros, desenha-se o último resultado. |
 | `conf` | `0.15` | Confiança mínima para **continuar** lembrando uma bagagem. |
 | `conf_nova_bagagem` | `0.25` | Confiança mínima para **começar** a lembrar uma bagagem. |
