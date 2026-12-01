@@ -234,6 +234,22 @@ class MemoriaIoU:
             del self.objetos[id_]
         return presentes
 
+    def sobrepoe_abandonado(self, caixa: Caixa, exceto: Optional[ObjetoRastreado] = None) -> bool:
+        """True se `caixa` se sobrepõe à caixa de algum objeto já abandonado (menos `exceto`)."""
+        return any(o.abandonada and o is not exceto and iou(o.caixa, caixa) > 0
+                   for o in self.objetos.values())
+
+    def descartar_duplicatas(self, abandonado: ObjetoRastreado):
+        """Esquece os objetos ainda não abandonados cuja caixa se sobrepõe à do `abandonado`.
+
+        O detector pode devolver o mesmo objeto físico em caixas que se sobrepõem mas têm
+        IoU baixo demais para a ligação; cada uma vira um objeto lembrado e, sem isto, cada
+        uma geraria o seu próprio alerta.
+        """
+        for id_, o in list(self.objetos.items()):
+            if o is not abandonado and not o.abandonada and iou(o.caixa, abandonado.caixa) > 0:
+                del self.objetos[id_]
+
 
 # ------------------------------------------------------------------------------------
 # Desenho
@@ -349,7 +365,7 @@ def imprimir_relatorio(rotulo, frames, segundos, fps_video, saida, execucoes_yol
 
 def salvar_relatorio_json(caminho, abordagem, video, saida, frames, segundos, fps_video,
                           execucoes_yolo, alertas: List[Alerta], cfg):
-    """Relatório legível por máquina (usado por comparacao/comparar.py)."""
+    """Relatório legível por máquina (JSON), para comparar execuções sem ler os logs."""
     dados = {
         "abordagem": abordagem,
         "video": str(video),

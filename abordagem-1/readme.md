@@ -23,13 +23,13 @@ programa é executado. A pasta de `saida` é criada se não existir.
 
 | Campo | Padrão | O que faz |
 |---|---|---|
-| `saida` | `output/abordagem-1.mp4` | Vídeo de saída. |
+| `saida` | `output/output.mp4` | Vídeo de saída. |
 | `relatorio_json` | `null` | Se preenchido, grava o relatório (fps, execuções do YOLO, alertas, configuração) em JSON. |
 | `model` | `yolo26s_openvino_model/` | Modelo do YOLO (`.pt` ou pasta OpenVINO; com OpenVINO o `imgsz` precisa ser o da exportação). |
 | `tracker` | `bytetrack.yaml` | Configuração do ByteTrack das pessoas (só ByteTrack). |
 | `imgsz` | `1024` | Tamanho com que o YOLO recebe o quadro. |
 | `stride` | `3` | Roda o YOLO a cada N frames. Nos outros, desenha-se o último resultado. |
-| `conf` | `0.15` | Confiança mínima para **continuar** lembrando uma bagagem. |
+| `conf` | `0.10` | Confiança mínima para **continuar** lembrando uma bagagem. |
 | `conf_nova_bagagem` | `0.25` | Confiança mínima para **começar** a lembrar uma bagagem. |
 | `conf_pessoa` | `0.25` | Confiança mínima de uma pessoa. |
 | `iou_bagagem` | `0.30` | IoU mínimo para a detecção ser a mesma bagagem lembrada. |
@@ -56,6 +56,11 @@ programa é executado. A pasta de `saida` é criada se não existir.
    `stationary_tolerance` px da âncora por `stationary_time` s. Com as duas, o cronômetro conta; zera
    depois de `abandon_grace` s seguidos sem cumpri-las; em `time_to_abandon` s vira `abandonada`, estado
    final desenhado em vermelho até o fim do vídeo. O tempo é o do vídeo (frame / fps).
+5. **Alertas duplicados.** O YOLO pode devolver a mesma mala em caixas que se sobrepõem, mas com IoU
+   baixo demais para a ligação do passo 3; cada uma vira uma bagagem lembrada e geraria o seu alerta
+   (foi o que aconteceu no `AVSS07_MEDIUM`). Quando uma bagagem vira alerta, as outras lembradas cuja
+   caixa se sobrepõe à dela são descartadas, e uma detecção que se sobrepõe a uma bagagem já abandonada
+   não gera bagagem nova.
 
 ## Por que a bagagem não usa o ID do tracker
 
@@ -66,9 +71,10 @@ oscilando entre 0,10 e 0,6, mas as detecções fracas (0,10 a 0,17 entre 79,6 s 
 tracker. Cada ID novo era uma `Bagagem` nova, com o cronômetro zerado, e nenhum durou 10 s sozinho. O
 problema era a identidade, não a detecção.
 
-Resultado depois da correção, no `sample.mp4` completo (2 vCPUs, `yolo26s` a 1024, `stride` 3): um
-alerta, com a bagagem sozinha desde 69,0 s e o alerta em 79,0 s, a 24 fps (0,81x o tempo real). Medido
-a partir das detecções do YOLO, o dono da mochila passa de 50 px de distância em 69,0 s.
+Resultado depois da correção, no `sample.mp4` completo (`yolo26s` a 1024, `stride` 3): um
+alerta, com a bagagem sozinha desde 69,0 s e o alerta em 79,0 s (velocidade: tabela do README
+principal). Medido a partir das detecções do YOLO, o dono da mochila passa de 50 px de distância
+em 69,0 s.
 
 ## Limitações
 
@@ -76,7 +82,10 @@ a partir das detecções do YOLO, o dono da mochila passa de 50 px de distância
 - Bagagem pequena ou parcialmente oculta tem confiança baixa e oscilante; `conf` baixo aceita mais
   falsos positivos, e `conf_nova_bagagem` alto atrasa o começo da contagem.
 - IoU guloso: duas bagagens muito próximas podem trocar de identidade.
+- A deduplicação é por sobreposição de caixas: uma bagagem diferente cuja caixa se sobreponha à de
+  uma abandonada é descartada e não gera alerta.
 - Uma pessoa que o YOLO deixa de detectar por mais de `abandon_grace` s perto da bagagem faz o
   cronômetro correr.
 - O ByteTrack das pessoas só serve para ID e trilha; trocas de ID não afetam o alerta.
-- Roda a 0,8x o tempo real em CPU de 2 núcleos; a abordagem 2 é cerca de 3 a 4x mais rápida.
+- Roda abaixo do tempo real em CPU (de 0,50x a 0,63x no Ryzen 5 5600GT; ver o README principal); a
+  abordagem 2 é cerca de 5 a 8x mais rápida nesse hardware.

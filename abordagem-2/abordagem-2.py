@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Abordagem B, subtração de fundo + YOLO só dentro das blobs.
+"""Abordagem 2, subtração de fundo + YOLO só dentro das blobs.
 
 Primeiro o programa obtém o fundo, que é a mediana de um trecho do vídeo
 sem ninguém (gerada a partir do próprio vídeo e salva em PNG) ou um PNG
@@ -33,9 +33,6 @@ from pathlib import Path
 from typing import Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))   # common.py, na raiz
-
-# import torch
-# torch.backends.nnpack.set_flags(False)  # silencia o aviso do NNPACK
 
 import cv2
 import numpy as np
@@ -105,18 +102,18 @@ class Config:
     # Blobs, em pixels da resolução ORIGINAL, mesmo com scale < 1.
     area_min: int = 400                  # área mínima da blob já junta (em px²)
     kernel: int = 5                      # kernel da morfologia
-    join_distance: float = 10.0          # pedaços mais perto que isso viram uma blob só
+    join_distance: float = 20.0          # pedaços mais perto que isso viram uma blob só
     blob_padding: float = 0.1            # margem do recorte do YOLO, em fração da blob
     iou_threshold: float = 0.30          # IoU mínimo para ligar uma blob à lembrada
     missing_grace: float = 2.0           # s sem ver a blob até esquecê-la
 
     # YOLO e votos.
-    model: str = "yolo26n.pt"            # modelo do YOLO (.pt ou pasta OpenVINO)
+    model: str = "yolo26n_openvino_model/"   # modelo do YOLO (.pt ou pasta OpenVINO)
     conf: float = 0.10                   # confiança mínima de uma detecção
     imgsz: int = 192                     # tamanho com que o YOLO recebe cada recorte
     unid_stride: int = 5                 # frames entre execuções do YOLO numa blob NAO identificada
     id_stride: int = 10                  # frames entre execuções do YOLO numa blob identificada
-    min_votes: float = 0.4               # fração da janela em que o rótulo precisa aparecer
+    min_votes: float = 0.3               # fração da janela em que o rótulo precisa aparecer
     vote_window: int = 10                # quantas execuções recentes do YOLO entram na votação
 
     # Abandono.

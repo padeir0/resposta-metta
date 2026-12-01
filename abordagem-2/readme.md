@@ -19,7 +19,7 @@ Se `--background` for passado, o programa executa só o passo 1 e termina.
 
 ## Instalação e dependências
 
-- Python 3.8 ou mais novo.
+- Testado com Python 3.13 e ultralytics 8.4.222 (ver `requirements.txt`).
 - Bibliotecas (a partir da raiz do repositório; o `ultralytics` já traz o `torch`):
 
 ```
@@ -62,8 +62,8 @@ O vídeo do desafio é o `sample.mp4` completo (100,7 s).
 
 | Campo | Padrão | O que faz |
 |---|---|---|
-| `saida` | `output/desafio.mp4` | Vídeo de saída com as caixas e os alertas. |
-| `relatorio_json` | `null` | Se preenchido, grava o relatório (fps, execuções do YOLO, alertas com caixa e tempos, configuração usada) neste JSON. É o que `comparacao/comparar.py` lê. |
+| `saida` | `output/output.mp4` | Vídeo de saída com as caixas e os alertas. |
+| `relatorio_json` | `null` | Se preenchido, grava o relatório (fps, execuções do YOLO, alertas com caixa e tempos, configuração usada) neste JSON. |
 
 ### Fundo
 
@@ -91,7 +91,7 @@ O vídeo do desafio é o `sample.mp4` completo (100,7 s).
 |---|---|---|
 | `area_min` | `400` | Área mínima da blob já junta. Blobs menores são descartadas. |
 | `kernel` | `5` | Tamanho do kernel da morfologia (abertura e fechamento da máscara). |
-| `join_distance` | `10.0` (o `abordagem-2.json` usa `20.0`) | Pedaços de máscara mais perto que isso viram uma blob só (por exemplo, uma pessoa dividida por uma grade). |
+| `join_distance` | `20.0` | Pedaços de máscara mais perto que isso viram uma blob só (por exemplo, uma pessoa dividida por uma grade). |
 | `blob_padding` | `0.1` | Margem extra do recorte enviado ao YOLO, como fração do tamanho da blob. |
 | `iou_threshold` | `0.30` | IoU mínimo para ligar uma blob do frame atual a uma já lembrada. |
 | `missing_grace` | `2.0` | Segundos sem ver uma blob até esquecê-la (o cronômetro dela se perde). |
@@ -100,12 +100,12 @@ O vídeo do desafio é o `sample.mp4` completo (100,7 s).
 
 | Campo | Padrão | O que faz |
 |---|---|---|
-| `model` | `yolo26n.pt` | Modelo do YOLO (`.pt` ou pasta OpenVINO). |
+| `model` | `yolo26n_openvino_model/` | Modelo do YOLO (`.pt` ou pasta OpenVINO). |
 | `conf` | `0.10` | Confiança mínima para aceitar uma detecção. |
 | `imgsz` | `192` | Tamanho com que o YOLO recebe cada recorte. Com OpenVINO, precisa ser igual ao da exportação. |
 | `unid_stride` | `5` | Frames entre execuções do YOLO numa blob **não identificada**. |
 | `id_stride` | `10` | Frames entre execuções do YOLO numa blob **identificada**. |
-| `min_votes` | `0.4` | Fração das execuções da janela em que um rótulo precisa aparecer para valer. |
+| `min_votes` | `0.3` | Fração das execuções da janela em que um rótulo precisa aparecer para valer. |
 | `vote_window` | `10` | Quantas execuções recentes do YOLO entram na votação. |
 
 ### Abandono
@@ -213,14 +213,15 @@ sem rótulo; vermelho: abandonada) e o recorte do YOLO em ciano. Uma bagagem em 
 Durante o processamento aparece só um contador `frame i/total`. No final, o relatório:
 
 ```
-Pronto: 3021 frames em 35.6 s, salvos em output/blobs.mp4
-FPS médio: 84.9 (o vídeo tem 30.0 fps: 2.83x o tempo real)
-YOLO rodou 660 vezes (0.22 por frame)
+Pronto: 3021 frames em 23.8 s, salvos em output/output.mp4
+FPS médio: 127.0 (o vídeo tem 30.0 fps: 4.23x o tempo real)
+YOLO rodou 664 vezes (0.22 por frame)
 Alertas de bagagem abandonada: 1
   blob #94: sozinha desde 70.8 s, alerta em 80.8 s do vídeo
 ```
 
-(Saída real no `sample.mp4` completo, numa máquina de 2 vCPUs; o fps depende da máquina.)
+(Saída real no `sample.mp4` completo, num Ryzen 5 5600GT; o fps depende da máquina. As outras
+máquinas e vídeos estão no README principal.)
 
 "YOLO rodou N vezes" conta cada execução no recorte de uma blob. Uma execução é bem mais barata que
 rodar o YOLO no quadro inteiro, mas pode haver várias por frame (uma por blob).

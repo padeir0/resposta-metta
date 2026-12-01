@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Abordagem A, só YOLO no quadro inteiro.
+"""Abordagem 1, só YOLO no quadro inteiro.
 
 O YOLO roda no quadro inteiro a cada `stride` frames. As pessoas passam pelo ByteTrack,
 que dá a cada uma um ID e permite desenhar a trajetória. A bagagem NÃO usa o ID do
@@ -19,6 +19,11 @@ chegar em `time_to_abandon` segundos, a bagagem vira abandonada, estado final qu
 fica desenhado até o fim do vídeo. O tempo é sempre o do vídeo (frame / fps), e uma
 bagagem não vista por mais de `missing_grace` segundos é esquecida.
 
+Alertas duplicados: o YOLO pode devolver a mesma mala em caixas que se sobrepõem mas têm
+IoU baixo demais para serem ligadas (cada uma vira uma bagagem lembrada). Quando uma delas
+vira alerta, as outras que se sobrepõem a ela são descartadas, e uma detecção que se
+sobrepõe a uma bagagem já abandonada não gera bagagem nova.
+
 O único argumento obrigatório é o vídeo; todo o resto vem do arquivo
 abordagem-1.json, ao lado do script (campos da classe Config, todos opcionais), e
 pode ser sobrescrito com --set chave=valor.
@@ -33,9 +38,6 @@ from pathlib import Path
 from typing import Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))   # common.py, na raiz
-
-# import torch
-# torch.backends.nnpack.set_flags(False)  # silencia o aviso do NNPACK
 
 import cv2
 from ultralytics import YOLO
@@ -65,9 +67,9 @@ class Config:
     relatorio_json: Optional[str] = None    # se preenchido, grava o relatório em JSON
     model: str = "yolo26s_openvino_model/"  # modelo do YOLO (.pt ou pasta OpenVINO)
     tracker: str = "bytetrack.yaml"      # tracker das pessoas (só ByteTrack)
-    imgsz: int = 640                     # tamanho com que o YOLO recebe o quadro
+    imgsz: int = 1024                    # tamanho com que o YOLO recebe o quadro
     stride: int = 3                      # roda o YOLO a cada N frames
-    conf: float = 0.15                   # confiança mínima para aceitar uma bagagem já lembrada
+    conf: float = 0.10                   # confiança mínima para aceitar uma bagagem já lembrada
     conf_nova_bagagem: float = 0.25      # confiança mínima para começar a lembrar uma bagagem
     conf_pessoa: float = 0.25            # confiança mínima para aceitar uma pessoa
     iou_bagagem: float = 0.30            # IoU mínimo para ser a mesma bagagem do frame anterior
@@ -210,12 +212,14 @@ def analisar(detector, memoria, trilhas, frame, t_video, cfg, alertas):
     """YOLO + ByteTrack, memória das bagagens e regra de abandono, para um frame.
 
     `memoria` é uma MemoriaIoU de Bagagem; `alertas` recebe um Alerta por bagagem nova
-    abandonada. Devolve (pessoas, bagagens vistas agora).
+    abandonada (sem duplicatas: ver o topo do arquivo). Devolve (pessoas, bagagens vistas agora).
     """
     pessoas, deteccoes = detector.detectar(frame)
 
-    achados = memoria.atualizar([caixa for caixa, _ in deteccoes], t_video,
-                                [conf >= cfg.conf_nova_bagagem for _, conf in deteccoes])
+    achados = memoria.atualizar(
+        [caixa for caixa, _ in deteccoes], t_video,
+        [conf >= cfg.conf_nova_bagagem and not memoria.sobrepoe_abandonado(caixa)
+         for caixa, conf in deteccoes])
     presentes = []
     for i, id_, b in achados:
         b.id, b.conf = id_, deteccoes[i][1]
@@ -228,8 +232,15 @@ def analisar(detector, memoria, trilhas, frame, t_video, cfg, alertas):
         trilhas.registrar(("bagagem", b.id), t_video, b.caixa)
 
     for b in presentes:
-        if b.verificar_abandono(pessoas, t_video, cfg):
-            alertas.append(Alerta(b.id, t_video, b.sozinha_desde, b.caixa))
+        if memoria.objetos.get(b.id) is not b:
+            continue   # descartada como duplicata de uma bagagem que acabou de virar alerta
+        if not b.verificar_abandono(pessoas, t_video, cfg):
+            continue
+        if memoria.sobrepoe_abandonado(b.caixa, exceto=b):
+            del memoria.objetos[b.id]   # a mesma bagagem de um alerta anterior: sem alerta novo
+            continue
+        alertas.append(Alerta(b.id, t_video, b.sozinha_desde, b.caixa))
+        memoria.descartar_duplicatas(b)
     return pessoas, presentes
 
 

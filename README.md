@@ -10,28 +10,32 @@ requirements.txt       dependências
 input/                 vídeos de entrada
 abordagem-1/           YOLO no quadro inteiro + ByteTrack nas pessoas (abordagem-1.py, .json, readme.md)
 abordagem-2/           subtração de fundo + YOLO nas blobs (abordagem-2.py, .json, readme.md)
+abordagem-N/output/    vídeos processados (ver "Vídeos de saída")
+abordagem-N/relatorio.txt   logs das execuções (fps, execuções do YOLO, alertas)
+tests/                 testes unitários da lógica compartilhada
 ```
 
 ## Instalação
 
-Python 3.8 ou mais novo. A partir da raiz do repositório:
+Testado com Python 3.13 e ultralytics 8.4.222 (ver `requirements.txt`). A partir da raiz do repositório:
 
 ```
 pip install -r requirements.txt
 ```
 
 Os JSONs usam modelos exportados para OpenVINO, que não ficam no repositório (`.gitignore`).
-Se deseja usar os modelos OpenVino, pode gera-los de uma vez usando o comando:
+Para usar os modelos OpenVINO, gere-os com os comandos:
 
 ```
 cd abordagem-1 && python setup-openvino.py && cd ..   # yolo26s_openvino_model/ (imgsz 1024)
 cd abordagem-2 && python setup-openvino.py && cd ..   # yolo26n_openvino_model/ (imgsz 192)
 ```
 
-Caso queira usar outro modelo ou utilizar aceleração em GPU. Use a flag
+Para usar outro modelo ou aceleração em GPU, use a flag
 `--set model=X` (onde `X` pode ser `yolo26s.pt`, por exemplo).
-As abordagens usam o `imgsz` do JSON, se for necessário mudar,
-pode-se alterar no JSON ou usar `--set imgsz=Y` (onde `Y` pode ser `192`, `640`, `1024`, etc).
+As abordagens usam o `imgsz` do JSON. Se for necessário mudar,
+altere o JSON ou use `--set imgsz=Y` (onde `Y` pode ser `192`, `640`, `1024`, etc).
+Com os modelos OpenVINO, o `imgsz` precisa ser o mesmo da exportação.
 
 ## Como executar
 
@@ -45,7 +49,35 @@ cd abordagem-2 && python abordagem-2.py ../input/sample.mp4     # vídeo em abor
 ```
 
 O vídeo do desafio é o `sample.mp4` completo (100,7 s; está no repositório do desafio).
-Os outros vídeos que usei sairam do dataset AVSSS07, disponível para [download aqui](http://www-vpu.eps.uam.es/publications/AODsurvey/).
+Os outros vídeos que usei saíram do dataset AVSS 2007, disponível para [download aqui](http://www-vpu.eps.uam.es/publications/AODsurvey/).
+
+O OpenCV grava o vídeo de saída em MPEG-4 (`mp4v`), que muitos navegadores não tocam. Para
+converter para H.264:
+
+```
+ffmpeg -i output/output.mp4 -c:v libx264 -pix_fmt yuv420p -movflags +faststart output/output-h264.mp4
+```
+
+Testes da lógica compartilhada (`common.py`; não precisam de vídeo nem de modelo), a partir da raiz:
+
+```
+python -m unittest discover -s tests
+```
+
+## Vídeos de saída
+
+Processados com as configurações entregues nos JSONs. Os vídeos do AVSS 2007 são recortes; os
+tempos do recorte estão no nome do arquivo (`1m30-1m50` = de 1:30 a 1:50).
+
+| Vídeo | Abordagem 1 | Abordagem 2 |
+|---|---|---|
+| `sample.mp4` (desafio), completo | [desafio.mp4](abordagem-1/output/desafio.mp4) | [desafio.mp4](abordagem-2/output/desafio.mp4) |
+| AVSS07 EASY, 1:30 a 1:50 | [AVSS07_EASY_1m30-1m50.mp4](abordagem-1/output/AVSS07_EASY_1m30-1m50.mp4) | [AVSS07_EASY_1m30-1m50.mp4](abordagem-2/output/AVSS07_EASY_1m30-1m50.mp4) |
+| AVSS07 EASY, 2:35 a 2:45 | [AVSS07_EASY_2m35-2m45.mp4](abordagem-1/output/AVSS07_EASY_2m35-2m45.mp4) | [AVSS07_EASY_2m35-2m45.mp4](abordagem-2/output/AVSS07_EASY_2m35-2m45.mp4) |
+| AVSS07 MEDIUM, 1:20 a 1:55 | [AVSS07_MEDIUM_1m20-1m55.mp4](abordagem-1/output/AVSS07_MEDIUM_1m20-1m55.mp4) | [AVSS07_MEDIUM_1m20-1m55.mp4](abordagem-2/output/AVSS07_MEDIUM_1m20-1m55.mp4) |
+| AVSS07 MEDIUM (corte) | — | [AVSS07_MEDIUM-CUT.mp4](abordagem-2/output/AVSS07_MEDIUM-CUT.mp4) |
+| AVSS07 HARD, 1:30 a 1:50 | [AVSS07_HARD_1m30-1m50.mp4](abordagem-1/output/AVSS07_HARD_1m30-1m50.mp4) | [AVSS07_HARD_1m30-1m50.mp4](abordagem-2/output/AVSS07_HARD_1m30-1m50.mp4) |
+| AVSS07 HARD, 2:30 a 2:55 | [AVSS07_HARD_2m30-2m55.mp4](abordagem-1/output/AVSS07_HARD_2m30-2m55.mp4) | [AVSS07_HARD_2m30-2m55.mp4](abordagem-2/output/AVSS07_HARD_2m30-2m55.mp4) |
 
 ## Introdução
 
@@ -71,8 +103,8 @@ antes de aplicar YOLO. Achei que background subtraction era um ótimo candidato 
 atender o produto final já que as câmeras de segurança geralmente possuem fundo estático,
 que nem disponibilizado no vídeo. Na solução, só usei o fundo vazio disponível nos primeiros
 segundos do vídeo, mas, num produto final, por diversos motivos, entendo que é necessário
-criar um fundo adaptativo (pode ocorrrer mudança de iluminação,
-reorganização dos objetos estáticos, pinturas, acumulo de sujeira nas superfícies,
+criar um fundo adaptativo (pode ocorrer mudança de iluminação,
+reorganização dos objetos estáticos, pinturas, acúmulo de sujeira nas superfícies,
 reflexos, etc).
 
 Na abordagem 2, o YOLO serve apenas como rotulador, o tracking é feito
@@ -82,38 +114,40 @@ seções do vídeo (que eu chamei de blobs) para o YOLO em resolução total.
 Isso melhora a performance do algoritmo de detecção, processando em tempo real
 (mesmo no Celeron) e sucedendo em detectar a bagagem abandonada.
 
-Aplico a abordagem 2 em outros vídeos, providos do dataset AVSS2007.
+Aplico a abordagem 2 em outros vídeos, providos do dataset AVSS 2007.
 Esses vídeos deixam evidente as limitações do algoritmo:
  - A profundidade das cenas prejudica muito o algoritmo que define as blobs,
 já que duas blobs distantes parecem mais perto quando analisamos os
 pixels da imagem. Uma solução pra isso é usar uma análise de distâncias que
 leva em conta a perspectiva (cabe testar: estimativa de profundidade,
 inverse perspective mapping, etc). Como a câmera é estática, faz sentido
-usar uma técnica com preprocessamento.
+usar uma técnica com pré-processamento.
  - A geometria das blobs não é levada em conta e prejudica a definição das
-blobs. Ao invés de usar quadrados, pode-se experimentar o uso de poligonos.
-Se o uso de poligonos deixar o código muito lento, pode-se tentar
+blobs. Ao invés de usar quadrados, pode-se experimentar o uso de polígonos.
+Se o uso de polígonos deixar o código muito lento, pode-se tentar
 calcular o "centro de massa" de cada blob e usar isso pra medir distâncias.
 Uma outra possibilidade é estimar o ponto de contato de um objeto com o chão e
 usar a distância real estimada (usa a perspectiva do chão)
 entre esses pontos de contato.
  - Reflexos prejudicam muito o background subtraction. Acredito que seja
-possível melhorar isso mexendo nos parametros de configuração (limiar do Y,
-tamanho minimo das blobs, regra de agrupamento, blur, scale, etc).
- - O metrô preenche o quadro e gasta muito processamento atoa.
-Pode-se explorar uma idéia de "áreas de desinteresse", rotulada ou manualmente
+possível melhorar isso mexendo nos parâmetros de configuração (limiar do Y,
+tamanho mínimo das blobs, regra de agrupamento, blur, scale, etc).
+ - O metrô preenche o quadro e gasta muito processamento à toa.
+Pode-se explorar uma ideia de "áreas de desinteresse", rotulada ou manualmente
 ou por meio do YOLO, quando ele passa muito tempo sem identificar alguma coisa
 naquela região.
 
-Minha abordagem inicial (abordagem_1), além de ser lenta,
+Minha abordagem inicial (abordagem 1), além de ser lenta,
 não sucedia em alertar sobre a bagagem abandonada por não levar em conta o
 comportamento do YOLO de falhar aleatoriamente em detectar os objetos.
 Quem corrigiu minha primeira abordagem foi o Claude Sonnet 5.5,
 com uma solução parecida (mas não igual) à da abordagem 2, usando memória para lembrar
-a localização de malas previamente detectadas. A solução dele ainda pode ser
-melhorada: em um dos vídeos do dataset AVSSS07, essa solução gera dois falso-positivos
-faceis de tratar, já que todas as caixas de alerta se intercedem.
-Essa correção não foi feita no código.
+a localização de malas previamente detectadas. Em um dos vídeos do dataset
+AVSS 2007 (MEDIUM), essa solução gerou dois alertas duplicados para a mesma bagagem, já que
+as caixas de alerta se sobrepõem. Depois das medições, adicionei a deduplicação: quando uma
+bagagem vira alerta, as outras caixas lembradas que se sobrepõem a ela são descartadas, e
+uma detecção sobre uma bagagem já abandonada não gera bagagem nova. Os números da seção
+Resultados são de antes dessa correção.
 
 A abordagem 1 também compartilha de algumas limitações vistas na abordagem 2,
 principalmente já que a perspectiva da cena não é levada em conta no cálculo
@@ -131,8 +165,8 @@ Dividi o tempo hábil que tinha da seguinte forma:
  - Visão geral (1° dia): Procurei artigos pra ver se alguém já tinha resolvido
  algum problema parecido (e achei [esse aqui](https://www.mdpi.com/1424-8220/25/9/2872)).
  Explorei como usar o YOLO e o que ele conseguiria reconhecer, explorei questões de performance
- e modelos alguns modelos refinados, disponibilizados por artigos.
- A idéia de usar background subtraction pra selecionar áreas de interesse
+ e alguns modelos refinados, disponibilizados por artigos.
+ A ideia de usar background subtraction pra selecionar áreas de interesse
  surgiu aqui, enquanto lia um artigo e via meu Celeron torrar com o YOLO.
  - Prototipagem (2° dia): Desenvolvi o programa passo a passo com o uso
  do Claude Sonnet 5.5 (free). Primeiro o programa pra gerar o background,
@@ -160,12 +194,24 @@ Rótulo das tabelas:
 | Vídeo | Duração | Abordagem 1 | Abordagem 2 |
 |---|---|---|---|
 | `sample.mp4` | 100,7 s | 1 alerta: sozinha desde 69,0 → alerta em 79,0 | 1 alerta: 70,8 → 80,8 |
-| `AVSSS07_EASY` | 182,5 s | 1 alerta: 96,0 → 106,0 | 0 alertas |
-| `AVSSS07_MEDIUM` | 161,1 s | 3 alertas: 92,4 → 102,5; 92,5 → 102,8; 92,6 → 103,8 | 1 alerta: 94,0 → 104,0 |
-| `AVSSS07_HARD` | 212,4 s (25 fps) | 1 alerta: 161,2 → 171,2 | 0 alertas |
+| `AVSS07_EASY` | 182,5 s | 1 alerta: 96,0 → 106,0 | 0 alertas |
+| `AVSS07_MEDIUM` | 161,1 s | 3 alertas: 92,4 → 102,5; 92,5 → 102,8; 92,6 → 103,8 | 1 alerta: 94,0 → 104,0 |
+| `AVSS07_HARD` | 212,4 s (25 fps) | 1 alerta: 161,2 → 171,2 | 0 alertas |
 
-Cada vídeo possui um único momento em que uma bagagem é abandonada. Nesse caso,
-a abordagem 2 gera dois falso-negativos, enquanto a abordagem 1 gera 2 falso-positivos.
+Os alertas da abordagem 1 no `AVSS07_MEDIUM` foram medidos antes da deduplicação (ver
+"Descrição das abordagens"); essa linha precisa ser refeita depois de rodar de novo.
+
+Cada vídeo possui um único momento em que uma bagagem é abandonada (4 eventos). A abordagem 2
+deixou de alertar em 2 deles (falsos negativos). A abordagem 1 alertou nos 4, mas gerou 2 alertas
+duplicados no MEDIUM, que contam como falsos positivos (alertas extras para o mesmo evento).
+
+| | Alertas | Verdadeiros positivos | Falsos positivos | Falsos negativos | Precisão | Recall |
+|---|---:|---:|---:|---:|---:|---:|
+| Abordagem 1 | 6 | 4 | 2 | 0 | 0,67 | 1,00 |
+| Abordagem 2 | 2 | 2 | 0 | 2 | 1,00 | 0,50 |
+
+Não há anotação do instante exato do abandono em cada vídeo, então o tempo de detecção
+não foi medido, só o fato de ter havido ou não o alerta.
 
 ### Velocidade
 
@@ -187,12 +233,13 @@ No Ryzen, usando `yolo26s`, também não foi possível gerar alerta com `imgsz` 
 ### Observações
 
 - Os modelos e o `imgsz` diferem entre as abordagens, então a razão A2/A1 mistura a estratégia com o tamanho do modelo.
-- Nos AVSS a A2 usa o fundo dos primeiros 0,5 s (`fundo_inicio = 0.0`), todos tem cena vazia no começo.
+- Nos AVSS a A2 usa o fundo dos primeiros 0,5 s (`fundo_inicio = 0.0`), todos têm cena vazia no começo.
 
 ## Conclusão
 
 Dentre as duas abordagens, minha preferida é a segunda por apresentar melhor performance e oportunidades de melhoria,
-mesmo que atualmente a primeira abordagem tenha uma melhor precisão.
+mesmo que, nos vídeos testados, a primeira tenha tido melhor recall (alertou nos 4 eventos,
+contra 2 da segunda) e a segunda, melhor precisão (sem alertas duplicados).
 Escolho a segunda abordagem porque ela serve como um bom protótipo para desenvolver um produto final
 capaz de relatar abandonos de bagagens em tempo real,
 desde que suas limitações sejam corrigidas e levadas em conta no momento de instalação.
