@@ -11,7 +11,7 @@ Celeron N4020
 		YOLO rodou 1007 vezes (0.33 por frame)
 		Alertas de bagagem abandonada: 0
 
-	yolo26s_openvino_model, imgsz = 1020, input=AVSS07_MEDIUM.mpg
+	yolo26s_openvino_model, imgsz = 1024, input=AVSS07_MEDIUM.mpg
 		4834 frames em 5389.3 s, salvos em output/newmedium.mp4
 		FPS médio: 0.9 (o vídeo tem 30.0 fps: 0.03x o tempo real)
 		YOLO rodou 1612 vezes (0.33 por frame)

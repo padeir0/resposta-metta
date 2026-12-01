@@ -146,8 +146,8 @@ a localização de malas previamente detectadas. Em um dos vídeos do dataset
 AVSS 2007 (MEDIUM), essa solução gerou dois alertas duplicados para a mesma bagagem, já que
 as caixas de alerta se sobrepõem. Depois das medições, adicionei a deduplicação: quando uma
 bagagem vira alerta, as outras caixas lembradas que se sobrepõem a ela são descartadas, e
-uma detecção sobre uma bagagem já abandonada não gera bagagem nova. Os números da seção
-Resultados são de antes dessa correção.
+uma detecção sobre uma bagagem já abandonada não gera bagagem nova. Refeito depois disso, o
+`AVSS07_MEDIUM` gerou um único alerta (ver Resultados).
 
 A abordagem 1 também compartilha de algumas limitações vistas na abordagem 2,
 principalmente já que a perspectiva da cena não é levada em conta no cálculo
@@ -195,19 +195,22 @@ Rótulo das tabelas:
 |---|---|---|---|
 | `sample.mp4` | 100,7 s | 1 alerta: sozinha desde 69,0 → alerta em 79,0 | 1 alerta: 70,8 → 80,8 |
 | `AVSS07_EASY` | 182,5 s | 1 alerta: 96,0 → 106,0 | 0 alertas |
-| `AVSS07_MEDIUM` | 161,1 s | 3 alertas: 92,4 → 102,5; 92,5 → 102,8; 92,6 → 103,8 | 1 alerta: 94,0 → 104,0 |
+| `AVSS07_MEDIUM` | 161,1 s | 1 alerta: 92,4 → 102,5 | 1 alerta: 94,0 → 104,0 |
 | `AVSS07_HARD` | 212,4 s (25 fps) | 1 alerta: 161,2 → 171,2 | 0 alertas |
 
-Os alertas da abordagem 1 no `AVSS07_MEDIUM` foram medidos antes da deduplicação (ver
-"Descrição das abordagens"); essa linha precisa ser refeita depois de rodar de novo.
+O `AVSS07_MEDIUM` da abordagem 1 foi refeito depois da deduplicação (no Celeron N4020, com
+`yolo26s`). Antes dela eram 3 alertas para a mesma mala (92,4 → 102,5; 92,5 → 102,8; 92,6 → 103,8).
+Os outros vídeos da abordagem 1 não foram refeitos: tinham um único alerta, e a deduplicação só
+atua depois que um alerta existe, então o resultado deles não muda.
 
-Cada vídeo possui um único momento em que uma bagagem é abandonada (4 eventos). A abordagem 2
-deixou de alertar em 2 deles (falsos negativos). A abordagem 1 alertou nos 4, mas gerou 2 alertas
-duplicados no MEDIUM, que contam como falsos positivos (alertas extras para o mesmo evento).
+Cada vídeo possui um único momento em que uma bagagem é abandonada (4 eventos). A abordagem 1
+alertou nos 4, sem alertas extras. A abordagem 2 deixou de alertar em 2 deles (falsos negativos).
+Alertas extras para o mesmo evento contariam como falsos positivos: foi o caso da abordagem 1 no
+MEDIUM antes da deduplicação (6 alertas no total, precisão 0,67 e recall 1,00).
 
 | | Alertas | Verdadeiros positivos | Falsos positivos | Falsos negativos | Precisão | Recall |
 |---|---:|---:|---:|---:|---:|---:|
-| Abordagem 1 | 6 | 4 | 2 | 0 | 0,67 | 1,00 |
+| Abordagem 1 | 4 | 4 | 0 | 0 | 1,00 | 1,00 |
 | Abordagem 2 | 2 | 2 | 0 | 2 | 1,00 | 0,50 |
 
 Não há anotação do instante exato do abandono em cada vídeo, então o tempo de detecção
@@ -223,11 +226,12 @@ não foi medido, só o fato de ter havido ou não o alerta.
 | Ryzen 5 5600GT | HARD | 15,8 (0,63x) | 85,9 (3,44x) | 5,4x | 0,33 | 0,52 |
 | Celeron N4020 | `sample.mp4` | 5,1 (0,17x) com `yolo26n`/640; 2,8 (0,09x) com `yolo26n`/1024 | 32,0 (1,07x) | 6,3x / 11,4x | 0,33 | 0,22 |
 | Celeron N4020 | EASY | — | 27,6 (0,92x) | — | — | 0,29 |
-| Celeron N4020 | MEDIUM | — | 24,2 (0,81x) | — | — | 0,39 |
+| Celeron N4020 | MEDIUM | 0,9 (0,03x) com `yolo26s` | 24,2 (0,81x) | 27x | 0,33 | 0,39 |
 | Celeron N4020 | HARD | — | 21,3 (0,85x) | — | — | 0,52 |
 
 Na linha do `sample.mp4` do Celeron, a razão A2/A1 é calculada contra a A1 a 640 e a 1024, nessa ordem.
-As duas A1 do Celeron usam `yolo26n` e deram 0 alertas, então não são comparáveis com as A1 do Ryzen (`yolo26s`).
+As duas A1 do `sample.mp4` no Celeron usam `yolo26n` e deram 0 alertas, então não são comparáveis com as A1 do Ryzen (`yolo26s`).
+A A1 do MEDIUM no Celeron usa `yolo26s`, como no Ryzen, e gerou o mesmo alerta (bagagem #126, 92,4 → 102,5), mas a 0,03x o tempo real.
 No Ryzen, usando `yolo26s`, também não foi possível gerar alerta com `imgsz` menor que `1024`.
 
 ### Observações
@@ -238,8 +242,8 @@ No Ryzen, usando `yolo26s`, também não foi possível gerar alerta com `imgsz` 
 ## Conclusão
 
 Dentre as duas abordagens, minha preferida é a segunda por apresentar melhor performance e oportunidades de melhoria,
-mesmo que, nos vídeos testados, a primeira tenha tido melhor recall (alertou nos 4 eventos,
-contra 2 da segunda) e a segunda, melhor precisão (sem alertas duplicados).
+mesmo que, nos vídeos testados, a primeira tenha sido melhor na detecção: alertou nos 4 eventos
+sem alertas extras (precisão e recall 1,00), contra 2 dos 4 da segunda (recall 0,50).
 Escolho a segunda abordagem porque ela serve como um bom protótipo para desenvolver um produto final
 capaz de relatar abandonos de bagagens em tempo real,
 desde que suas limitações sejam corrigidas e levadas em conta no momento de instalação.
