@@ -75,7 +75,6 @@ tempos do recorte estão no nome do arquivo (`1m30-1m50` = de 1:30 a 1:50).
 | AVSS07 EASY, 1:30 a 1:50 | [AVSS07_EASY_1m30-1m50.mp4](abordagem-1/output/AVSS07_EASY_1m30-1m50.mp4) | [AVSS07_EASY_1m30-1m50.mp4](abordagem-2/output/AVSS07_EASY_1m30-1m50.mp4) |
 | AVSS07 EASY, 2:35 a 2:45 | [AVSS07_EASY_2m35-2m45.mp4](abordagem-1/output/AVSS07_EASY_2m35-2m45.mp4) | [AVSS07_EASY_2m35-2m45.mp4](abordagem-2/output/AVSS07_EASY_2m35-2m45.mp4) |
 | AVSS07 MEDIUM, 1:20 a 1:55 | [AVSS07_MEDIUM_1m20-1m55.mp4](abordagem-1/output/AVSS07_MEDIUM_1m20-1m55.mp4) | [AVSS07_MEDIUM_1m20-1m55.mp4](abordagem-2/output/AVSS07_MEDIUM_1m20-1m55.mp4) |
-| AVSS07 MEDIUM (corte) | — | [AVSS07_MEDIUM-CUT.mp4](abordagem-2/output/AVSS07_MEDIUM-CUT.mp4) |
 | AVSS07 HARD, 1:30 a 1:50 | [AVSS07_HARD_1m30-1m50.mp4](abordagem-1/output/AVSS07_HARD_1m30-1m50.mp4) | [AVSS07_HARD_1m30-1m50.mp4](abordagem-2/output/AVSS07_HARD_1m30-1m50.mp4) |
 | AVSS07 HARD, 2:30 a 2:55 | [AVSS07_HARD_2m30-2m55.mp4](abordagem-1/output/AVSS07_HARD_2m30-2m55.mp4) | [AVSS07_HARD_2m30-2m55.mp4](abordagem-2/output/AVSS07_HARD_2m30-2m55.mp4) |
 
